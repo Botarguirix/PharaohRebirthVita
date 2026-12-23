@@ -42,7 +42,7 @@ static void cb(void*,Uint8* s,int n){ M((int16_t*)s,n/4); }
 void sonido(void(*f)(int16_t*,int)){ M=f; SDL_AudioSpec a{}; a.freq=48000; a.format=AUDIO_S16SYS; a.channels=2; a.samples=1024; a.callback=cb; if(!SDL_OpenAudio(&a,nullptr)) SDL_PauseAudio(0); }
 std::string recurso(const char* n){ char* b=SDL_GetBasePath(); std::string r=std::string(b?b:"")+n; SDL_free(b); return r; }
 void hilo(void(*f)(),int){ std::thread(f).detach(); }
-void duerme(int ms){ std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+void duerme(int ms){ std::this_thread::sleep_for(std::chrono::milliseconds(ms)); } void duermeUs(int us){ std::this_thread::sleep_for(std::chrono::microseconds(us)); }
 Cerrojo::Cerrojo(){ p=new std::mutex; } void Cerrojo::lock(){ ((std::mutex*)p)->lock(); } void Cerrojo::unlock(){ ((std::mutex*)p)->unlock(); }
 std::string guardado(const char* n){ return recurso(n); }
 std::string partida(const char* n){ if(const char* d=getenv("RM_PARTIDAS")) return std::string(d)+"/"+n; return guardado((std::string("partidas/")+n).c_str()); }

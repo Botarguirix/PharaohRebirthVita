@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Compara con el motor de un commit (HEAD por defecto) jugando al azar: tools/azar_iguales.sh [commit]. Fotos cada 100 pasos y lista final de objetos.
+cd "$(dirname "$0")/.."; export PATH=/c/msys64/ucrt64/bin:$PATH; c=${1:-HEAD}; O=build/viejo; mkdir -p $O/src; git archive $c src | tar -x -C $O
+F="-std=gnu++17 -O2 -w -I$O/src -I/c/msys64/ucrt64/include/SDL2"; for f in ccn motor eventos ext dib img son mods recorrido main plat_pc; do g++ $F -c $O/src/$f.cpp -o $O/$f.o & done; wait; g++ -o $O/faraon.exe $O/*.o -Wl,--stack,67108864 -lSDL2 -lopengl32 -lz -lvorbisfile -lvorbis -logg || exit 1
+fo=$(seq -s, 100 100 2900); u(){ for v in viejo pc; do d=work/fotos/az_$v$1; rm -rf $d work/pruebas/az_$v$1; mkdir -p work/pruebas/az_$v$1/partidas; RM_PARTIDAS=$PWD/work/pruebas/az_$v$1/partidas timeout 100 ./build/$v/faraon.exe --rapido --mudo --salta --escena $1 --azar $((77+$1)) --pasos 3000 --lista 2990 --fotos $fo --salida $d > $d.log 2>&1; done
+  n=0; for f in work/fotos/az_viejo$1/*.bmp; do cmp -s $f work/fotos/az_pc$1/$(basename $f) || n=$((n+1)); done; l(){ grep '\[obj\]' work/fotos/az_$1$2.log | sed 's/^ *[0-9.]* //'; }; echo "escena $1: $n de $(ls work/fotos/az_viejo$1 | wc -l) fotos distintas; objetos $(cmp -s <(l viejo $1) <(l pc $1) && echo iguales || echo DISTINTOS) ($(l pc $1 | wc -l))"; }
+(u 7; u 9; u 15) & (u 8; u 12) & (u 14; u 16) & (u 10; u 11; u 13) & wait

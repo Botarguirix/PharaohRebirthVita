@@ -5,8 +5,8 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 ## Qué falta
 | Lo puede hacer la IA | Solo el usuario | Abierto |
 |---|---|---|
-| Instalar en una consola y medir fps, RAM y VRAM | Elegir la consola y dar permiso | Aviso «sin hacer: condición -6:-9» (cualquier tecla): sin efecto visto |
-| Recorrido de las 620 salas en la consola (`tour.txt`) | Jugar de principio a fin | Cruces blancas en las esquinas de la pantalla de idioma: ¿salen en el original? |
+| Botones al azar y jefes en la consola | Probar los mandos y el sonido en la mano | Aviso «sin hacer: condición -6:-9» (cualquier tecla): sin efecto visto |
+| Tirón de ~117 ms al entrar por primera vez en la 9-12.2 (¿lectura de un sonido?); audio a ~1,1 ms por cuadro en peleas (límite 1); VRAM muy justa | Jugar de principio a fin | Cruces blancas en las esquinas de la pantalla de idioma: ¿salen en el original? |
 | Llegar jugando a las 17 salas que el salto no alcanza ([SALAS](SALAS.md)) | Comparar el sonido con el original de oído | Altura del salto frente al original |
 | Logros locales, táctil | Subir relojes a 500/222 si hiciera falta (más calor y desgaste) | «Arial» y «Tahoma» no se reparten: se usa otra letra del juego |
 
@@ -18,6 +18,7 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 | «Game over» y volver a la fase | 🖥️ PC |
 | Botones al azar en 13 escenas, unos 2 min de juego en cada una: sin caídas | 🖥️ PC |
 | Recorrido automático de 620 salas: 571 bien, 32 fuera de la cámara (techos), 17 a las que el salto no llega; sin cierres | 🖥️ PC ([SALAS](SALAS.md)) |
+| El mismo recorrido en la consola, sin cierres: 576 a 55 fps o más, 1 por debajo (9-12.2, 53,7 la primera vez), 43 sin medir porque el salto no deja al jugador en la sala | ✅ ([SALAS](SALAS.md)) |
 | Jefes de las fases 0 a 8: pelean, mueren y sale su escena (excepción: muerte de la segunda forma del rey del fuego, fase 6, sin ver) | 🖥️ PC (con teletransporte y vida quitada) |
 | Fase 9, todos los jefes seguidos: helicóptero, escorpión, Hapi, Medjed, excavadora, y las dos formas de Sehur, vistos y vencidos; gigante de arena, tren y André sin confirmar aquí; salida de la fase ⬜ | 🖥️ PC |
 | Finales 1, 2 y 3: diálogo, créditos, «Thank you» y vuelta al mapa | 🖥️ PC |
@@ -29,14 +30,15 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 |---|---|---|
 | H0 | Viabilidad y camino elegido | hecho ([VIABILIDAD](VIABILIDAD.md)) |
 | H1 | Motor propio en PC: lee `usagi.exe` original; las 23 escenas cargan | 🖥️ |
-| H2 | VPK arranca: menú, dificultad, fase 0 y fase 13 | 🖥️ Vita3K · ⬜ consola |
+| H2 | VPK arranca: menú, dificultad y fase 0 | ✅ |
 | H3 | Partida completa jugable | ⬜ |
-| H4 | 60 fps medidos en las zonas pesadas | ⬜ |
+| H4 | 55-60 fps medidos en las zonas pesadas (objetivo del usuario: no hace falta clavar 60) | en curso |
 | H5 | Publicación (VPK público solo con el motor) | ⬜ |
 
 ## Cómo funciona
 - `src/ccn` lee los datos de Multimedia Fusion 2 · `src/motor` objetos y choques · `src/eventos` eventos · `src/ext` extensiones · `src/dib` dibujo · `src/img` imágenes · `src/son` sonido · `src/mods` menú MODS (SELECT).
 - Imágenes: la consola las comprime (DXT5) la primera vez y las guarda en `cache/imagenes.bin`. Van en hojas compartidas de 2048×2048, tope 72 MiB; caben enteras todas las escenas (la mayor, 18 hojas).
+- La primera vez, los núcleos libres preparan de fondo las 8664 imágenes (189 MiB en `cache/`, unos 4 min) y paran si el juego va justo ✅. Con la caché hecha, una fase carga en unos 8 s; sin ella, la fase 0 tardaba 69 s ✅.
 - Lógica siempre a 60 pasos; si un cuadro tarda, se salta el dibujo (como mucho 2 seguidos), nunca la lógica.
 
 ## Lecciones
@@ -49,11 +51,17 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 - Texto: `3:80` da el número de párrafo y `3:81` el texto; al revés, los créditos ponían «#38» en vez de las fotos.
 - Un salto que no comprueba que el jugador ha llegado da «bien» falsos: la escena 9 dio 115 enseñando la misma moto. Comprobar jugador y cámara, y mirar siempre las fotos.
 - Un jefe que se queda vivo tras un salto sigue actuando desde lejos: recargar la fase en cada sala.
+- `glTexSubImage2D` sobre una textura en uso copia la textura entera: cada letra nueva costaba 60 ms. Se escribe directo en su memoria (`vglGetTexDataPointer`).
+- Velocidad de la lógica: medir en la consola (`--perfil`) antes de tocar. Compactar los datos dio un 3 %; lo que pesaba eran los choques: 24 600 rectángulos releídos por paso para 1,5 objetos, divisiones por fila (la Vita no divide por hardware) y un 95 % de preguntas repetidas. Con eso y PGO, la fase 1 bajó de 12,2 a 8,8 ms y la fase 2 pasó de dibujar 254 a 600 cuadros de cada 600 ✅.
+- El agente no repite una subida idéntica aunque el archivo ya no esté en la consola: `tools/ciclo.sh` les pone una marca de hora.
+- El recorrido necesita una partida guardada (la fase 2 no suelta la moto sin ella).
+- Escribir el registro abría y cerraba un archivo en la tarjeta y paraba el juego ~100 ms cada 10 s (37 de los 38 tirones de más de 70 ms del recorrido). Lo escribe un hilo aparte.
+- El recorrido saltaba en mitad de peleas y dejaba sonando sus bucles: hasta 31 sonidos a la vez y 9 ms por mezcla. Ahora calla todo antes de saltar, y la mezcla usa coma fija y no hace esperar al juego. Escena 16: 16-26.6 de 40 a 59,9 fps, y 16-24.7, 16-25.7 y 16-26.7 de 48-52 a 60 ✅.
 
 ## Última build
 | Fecha | VPK (SHA-256) | RAM pico | VRAM pico | fps | Relojes | Estado |
 |---|---|---|---|---|---|---|
-| 23-12-2026 | `2231b17c6a5bb0745d39b4fca0931a1a38826effe62422b3601aeb693955fdc1` | montón 18 de 96 MiB 🖥️; total ⬜ | texturas 72 MiB 🖥️; total ⬜ (Vita3K da lecturas de 111,6 de 112 y también negativas: medir en consola) | 60 en Vita3K 🖥️ | ⬜ | Recorrido de 620 salas en PC; muestra de 13 salas en Vita3K (12 a 60 fps; la 14-3.1 queda fuera de la cámara) |
+| 23-12-2026 | `d04a7e527e49ceb0bb2e051e0542a8b95cfe76aa29d1eff5269a17ccaa8751c2` (`tools/vita_pgo.sh use`) | montón 19,9 de 96 MiB ✅; vitaGL reserva 36,5 MiB más ✅ | 95,2 de 96 MiB en el recorrido ✅ (muy justo) | 55 o más en todas las salas medidas menos una ✅ | 444/222, los pone el juego | ✅ Consola (PCH-1010, 3.65): menú, dificultad, fases 0, 1 y 2. Recorrido de 620 salas hecho |
 
 ## Recortes hechos (desactivables)
 | Recorte | Por qué | Cómo se desactiva |

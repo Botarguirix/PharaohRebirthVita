@@ -8,25 +8,29 @@ static inline double aDob(const Num& n){ return n.t==2?n.d:n.t==0?(double)n.i:0;
 extern const U16 vacio; static inline const U16& aTxt(const Num& n){ return n.t==1&&n.s?*n.s:vacio; }
 enum { NVAL=26, NTXT=10 };
 struct Obj; struct Ext;
-struct Lista { int oi=-1,tipo=0; Obj* prim=nullptr; int n=0; uint32_t ev=0; Obj* sel=nullptr; int nsel=0; uint32_t marca=0;       // seleccion en condiciones
+struct Caja { int x,y,x1,y1; Obj* o; };
+// Lista y Obj: lo que tocan las condiciones va junto en las primeras lineas de cache (32 bytes en la consola)
+struct alignas(32) Lista { int oi=-1,tipo=0; Obj* prim=nullptr; int n=0; uint32_t ev=0; Obj* sel=nullptr; int nsel=0; uint32_t marca=0;       // seleccion en condiciones
     uint32_t acc=0,vuelta=0; uint8_t modo=0; bool mas=false; Obj *cur=nullptr,*sig=nullptr;                                          // recorrido en acciones
-    std::vector<int> finAnim,choque,choqueFondo; bool choca=false; uint16_t lim=0; };   // lim: en que choques participa (0x100 objetos, 0x200 fondo, 0x400 salir del nivel)
-struct Cual { int id=0,tipo=0; std::vector<Lista*> L; uint32_t acc=0,vuelta=0; uint8_t modo=0; bool mas=false,tocada=false; size_t pos=0; Obj *cur=nullptr,*sig=nullptr; };
-struct Obj {
-    int num=0,oi=0,tipo=0; uint32_t id=0; InfoObj* inf=nullptr; Lista* li=nullptr; Obj *sig=nullptr,*ant=nullptr,*sel=nullptr; uint8_t marca=0;
-    int x=0,y=0,capa=0; bool destr=false,muere=false,duerme=false,cambio=false,vis=true;
+    std::vector<int> finAnim,choque,choqueFondo; bool choca=false; uint16_t lim=0; std::vector<int> enCual; std::vector<Caja> cajas; bool cajasV=false; };   // cajas: rectangulos de sus objetos; cajasV se quita si algo se mueve, cambia de tamano, nace o muere   // lim: en que choques participa (0x100 objetos, 0x200 fondo, 0x400 salir del nivel)
+struct Cual { int id=0,tipo=0; std::vector<Lista*> L,V; bool viejo=true; /* V: las que tienen objetos, en el mismo orden */ uint32_t acc=0,vuelta=0; uint8_t modo=0; bool mas=false,tocada=false; size_t pos=0; Obj *cur=nullptr,*sig=nullptr; };
+struct alignas(32) Obj {
+    Obj *sig=nullptr,*sel=nullptr; uint32_t fl=0; int x=0,y=0; uint8_t marca=0; bool destr=false,muere=false,duerme=false,cambio=false,vis=true; Lista* li=nullptr;
+    int w=0,h=0,hx=0,hy=0,img=-1,capa=0,an=-1,ncua=0;
+    Num val[NVAL]; std::vector<U16> str;
+    int num=0,oi=0,tipo=0; uint32_t id=0; InfoObj* inf=nullptr; Obj* ant=nullptr;
     Obj *zAtras=nullptr,*zDel=nullptr;                       // orden de dibujo dentro de la capa
-    int fAn=0,fDir=0,fVel=0,fCua=0; bool parada=false; int an=-1; Anim* pa=nullptr; int dirA=-1,dirPrev=-1; AnimDir* pd=nullptr; int velC=-1,vmin=0,vmax=0,vdif=0,cont=0,vel=0,rep=0,vuelta=0,cua=0,ncua=0,dir=0,img=-1;
-    float ang=0,ex=1,ey=1; int w=0,h=0,hx=0,hy=0;
+    int fAn=0,fDir=0,fVel=0,fCua=0; bool parada=false; Anim* pa=nullptr; int dirA=-1,dirPrev=-1; AnimDir* pd=nullptr; int velC=-1,vmin=0,vmax=0,vdif=0,cont=0,vel=0,rep=0,vuelta=0,cua=0,dir=0;
+    float ang=0,ex=1,ey=1;
     uint32_t tinta=0,filtro=0xffffffff; bool conFiltro=false; int fxn=0; float fxp[2]={0,0};   // filtro = A R G B
     int flash=0,flashC=0;
-    Num val[NVAL]; std::vector<U16> str; uint32_t fl=0;
     Num cnt; double cmin=-2147483648.0,cmax=2147483647.0; U16 txt; int parr=0,fuente=0,alto=0; U16 fNombre; uint32_t color=0; int tw=0,th=0; bool txtCambia=true; void* txtDib=nullptr;
+    struct { int x=0,y=0,w=0,h=0,img=-1,capa=0; float ang=0,ex=0,ey=0; bool plat=false,r=false; } uf;   // ultimo choque con el fondo: vale mientras no cambie nada de esto (los muros de una escena no cambian)
     std::vector<uint32_t> chAhora,chAntes; int chVuelta=-1; Ext* ext=nullptr;
     int izq() const { return x-hx; } int arr() const { return y-hy; } };
 struct CapaV { uint32_t flags; float cx,cy; bool vis; int dx=0,dy=0; Obj *atras=nullptr,*del=nullptr; int fxn=0; uint32_t filtro=0xffffffff; float fxp[2]={0,0}; };
 struct Fondo { int img,x,y,w,h,obst,colis,capa; bool mosaico; uint32_t tinta,filtro; int fxn=0; float fxp[2]={0,0}; float ang=0,ex=1,ey=1; bool pegado=false; };
-struct Filas { int w=0,h=0,paso=0; std::vector<uint32_t> b; bool en(int x,int y) const { return (unsigned)x<(unsigned)w&&(unsigned)y<(unsigned)h&&(b[(size_t)y*paso+(x>>5)]>>(x&31)&1); } uint32_t trozo(int x,int y) const; };   // silueta para choques: 1 bit por pixel
+struct Filas { int w=0,h=0,paso=0; bool llena=false; /* sin huecos */ std::vector<uint32_t> b; bool en(int x,int y) const { return (unsigned)x<(unsigned)w&&(unsigned)y<(unsigned)h&&(b[(size_t)y*paso+(x>>5)]>>(x&31)&1); } uint32_t trozo(int x,int y) const; };   // silueta para choques: 1 bit por pixel
 struct Entrada { uint8_t tecla[256]={}; uint32_t pulsada[256]={}; bool alguna=false; int joyX=32767,joyY=32767,pov=65535; uint32_t bot=0; };
 struct Motor {
     CCN ccn; std::string dirDatos; Cuadro cu; int nCuadro=0,sigCuadro=-1; bool fin=false; uint32_t tic=0; int dtms=16; uint32_t ms=0; uint32_t vuelta=0; uint16_t semilla=1; bool primera=true;
@@ -41,6 +45,8 @@ struct Motor {
     bool choca(Obj* a,Obj* b); bool chocaFondo(Obj* o,bool plat); const Filas& silueta(int img); void centra(int x,int y,int que); void aplicaScroll(); void puntoAccion(const Obj* o,int& x,int& y); int azar(int n); int dirAzar(uint32_t m); void ordenaZ();
     int objs(int ol) const; };
 extern Motor M;
+extern volatile uint32_t dondeVa;   // que hace la logica ahora mismo; lo mira el perfilador (--perfil). 1 objetos, 2 grupos, 3 pantalla y limpieza, 4 dibujo, 1<<16|op condicion, 2<<16|op accion
+void evPerfilInicia(); void evPerfilSaca();
 // eventos.cpp
 struct Ex; struct Cond; struct Accion; struct Grupo;
 void evCompila(); void evTic(); void evInicio(); void evFin(); void evDispara(const std::vector<int>& L,Obj* o,int dato,Obj* otro); size_t evMemoria();

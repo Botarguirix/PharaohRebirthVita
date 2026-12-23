@@ -12,7 +12,17 @@ if(VITA)
   add_executable(faraon ${NUCLEO} src/plat_vita.cpp)
   target_link_options(faraon PRIVATE -Wl,--defsym=__sce_headroom=0x2000 -Wl,--wrap=__sfp)
   target_link_libraries(faraon PRIVATE ${LIBS})
-  if(FINAL)   # -DFINAL=1 para la version buena: tarda bastante mas en compilar
+  # Optimizacion guiada por medidas de la propia consola (docs/TESTING.md, tools/vita_pgo.sh): -DPGO=gen, medir, -DPGO=use
+  set(PGO "" CACHE STRING "gen o use")
+  if(PGO STREQUAL "gen")
+    target_compile_options(faraon PRIVATE -fprofile-arcs -fno-profile-values -fprofile-info-section=gcov_info)
+    target_compile_definitions(faraon PRIVATE PGO_GEN)
+    target_link_options(faraon PRIVATE -fprofile-arcs -fno-profile-values -fprofile-info-section=gcov_info)
+    target_link_libraries(faraon PRIVATE gcov c)
+  elseif(PGO STREQUAL "use")   # sin LTO: con medidas, el enlazador de GCC 15 se cae
+    target_compile_options(faraon PRIVATE -fprofile-use -fprofile-correction -fno-profile-values -fprofile-partial-training -Wno-missing-profile -Wno-coverage-mismatch)
+    target_link_options(faraon PRIVATE -fprofile-use -fprofile-correction -fno-profile-values -fprofile-partial-training)
+  elseif(FINAL)   # -DFINAL=1 para la version buena: tarda bastante mas en compilar
     set_property(TARGET faraon PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
   endif()
   vita_create_self(faraon.bin faraon UNSAFE)

@@ -32,8 +32,13 @@ namespace plat {
 // Se elige en el menu MODS. "Solo arriba" deja libre el centro y la mitad de abajo, donde descansan los dedos (como en Valdis).
 static int tactil=2; static bool soloArriba=true; void ponTactil(int m){ tactil=m==0?0:m==3?1:2; soloArriba=m==1; }
 static void(*M)(int16_t*,int);
+// El registro lo escribe un hilo de poca prioridad: abrir, escribir y cerrar en la tarjeta paraba el juego ~100 ms cada 10 s
+static std::string colaReg; static Cerrojo& llaveReg(){ static Cerrojo c; return c; }
+static void regVuelca(){ static Cerrojo uno; static bool ya=false; std::string s; uno.lock(); llaveReg().lock(); s.swap(colaReg); llaveReg().unlock(); if(!s.empty()){ SceUID h=sceIoOpen(CARPETA "/registro.txt",SCE_O_WRONLY|SCE_O_CREAT|(ya?SCE_O_APPEND:SCE_O_TRUNC),0666); ya=true; if(h>=0){ sceIoWrite(h,s.data(),s.size()); sceIoClose(h); } } uno.unlock(); }
+static int hiloReg(SceSize,void*){ for(;;){ regVuelca(); sceKernelDelayThread(30000); } return 0; }
+static int creaReg(){ int t=sceKernelCreateThread("registro",hiloReg,0x10000100+20,0x10000,0,SCE_KERNEL_CPU_MASK_USER_1,nullptr); if(t>=0) sceKernelStartThread(t,0,nullptr); return t; }
 void registro(const char* f,...){ va_list a; char b[1056]; int h0=snprintf(b,32,"%7.2f ",sceKernelGetProcessTimeWide()/1e6); va_start(a,f); vsnprintf(b+h0,sizeof b-h0,f,a); va_end(a); sceClibPrintf("%s",b);
-    static bool ya=false; SceUID h=sceIoOpen(CARPETA "/registro.txt",SCE_O_WRONLY|SCE_O_CREAT|(ya?SCE_O_APPEND:SCE_O_TRUNC),0666); ya=true; if(h>=0){ sceIoWrite(h,b,strlen(b)); sceIoClose(h); } }
+    Cerrojo& c=llaveReg(); c.lock(); colaReg+=b; c.unlock(); static int t=creaReg(); if(t<0) regVuelca(); }
 bool iniciar(const char*){ { SceAppUtilInitParam a{}; SceAppUtilBootParam b{}; sceAppUtilInit(&a,&b); }
     scePowerSetArmClockFrequency(444); scePowerSetBusClockFrequency(222); scePowerSetGpuClockFrequency(222); scePowerSetGpuXbarClockFrequency(166); sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(),SCE_KERNEL_CPU_MASK_USER_0);
     sceIoMkdir("ux0:data",0777); sceIoMkdir(CARPETA,0777); sceIoMkdir(CARPETA "/partidas",0777); sceIoMkdir(CARPETA "/cache",0777); sceIoMkdir(CARPETA "/data",0777);
@@ -55,10 +60,10 @@ void presentar(){ vglSwapBuffers(GL_FALSE); }
 void sinEspera(){}
 bool espanol(){ int l=0; sceAppUtilSystemParamGetInt(SCE_SYSTEM_PARAM_ID_LANG,&l); return l==SCE_SYSTEM_PARAM_LANG_SPANISH; }
 std::string memoria(){ struct mallinfo k=mallinfo(); SceKernelFreeMemorySizeInfo i{}; i.size=sizeof i; sceKernelGetFreeMemorySize(&i); double m=1048576.; double vt=vglMemTotal(VGL_MEM_VRAM)/m,vl=vglMemFree(VGL_MEM_VRAM)/m,rt=vglMemTotal(VGL_MEM_RAM)/m,rl=vglMemFree(VGL_MEM_RAM)/m; char b[300]; snprintf(b,300,"VRAM %.1f de %.0f MiB (tope 112)%s, monton %.1f de 96 MiB%s, RAM de vitaGL %.1f de %.0f, libre fuera %.1f",vt-vl,vt,vl<4?" [VMEM-bound] texturas":"",k.uordblks/m,k.uordblks/m>90?" [RAM-bound] datos del juego":"",rt-rl,rt,i.size_user/m); return b; }
-void cerrar(){ sceKernelExitProcess(0); }
+void cerrar(){ regVuelca(); sceKernelExitProcess(0); }
 static int arranca(SceSize,void* a){ (*(void(**)())a)(); return sceKernelExitDeleteThread(0); }
 void hilo(void(*f)(),int n){ int t=sceKernelCreateThread("carga",arranca,0x10000100+8,0x20000,0,SCE_KERNEL_CPU_MASK_USER_0<<n,nullptr); if(t>=0) sceKernelStartThread(t,sizeof f,&f); }
-void duerme(int ms){ sceKernelDelayThread(ms*1000); }
+void duerme(int ms){ sceKernelDelayThread(ms*1000); } void duermeUs(int us){ sceKernelDelayThread(us); }
 #ifdef PGO_GEN
 }
 // Vuelca las medidas del compilador a un solo archivo; en el PC: gcov-tool merge-stream

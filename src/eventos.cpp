@@ -6,7 +6,7 @@
 struct Nodo { uint8_t op,na; int16_t n,ol,idx; union{ int32_t i; double d; const U16* s; }; };
 struct Ex { uint32_t ini=0; uint16_t nn=0; bool cte=false,fija=true; Num v; };       // fija: no depende de ningun objeto ni del azar
 struct Pos { int16_t ol=NO,flags=0,x=0,y=0,pend=0,ang=0,capa=0,oi=-1; uint32_t dirs=0; enum{NO=-32768}; };
-struct Cond { uint16_t op; uint8_t neg,cmp; int16_t ol,ol2; int32_t idx; int32_t est; const Ex* e; const Ex* e2; };
+struct Cond { uint16_t op; uint8_t neg,cmp; int16_t ol,ol2; int32_t idx; int32_t est; const Ex* e; const Ex* e2; int32_t k; uint8_t kt; };   // kt 1: e es el entero fijo k; 2: texto fijo
 struct Accion { uint16_t op; uint8_t rep,np; int16_t ol,ol2; int32_t idx; int32_t est; const Ex* e; const Ex* e2; const Ex* e3; };
 struct Grupo { uint32_t c0=0,a0=0; uint16_t nc=0,na=0; bool una=false,apagado=false,conO=false; int32_t guardada=-2; };
 struct Bloque { int id,padre; bool off,offPadre; std::vector<int> g,hijos; };
@@ -127,24 +127,33 @@ void evCompila(){ nodos.clear(); cteDe.clear(); exs.clear(); ctes.clear(); poss.
         if(t0==-1&&n0==-11){ if(!pila.empty()) pila.pop_back(); continue; }
         const uint8_t* x=p; bool nunca=false; for(int i=0;i<nc;i++){ if(rS16(x+2)==-1&&rS16(x+4)==-2) nunca=true; x+=rU16(x); } if(nunca){ quitados++; continue; }
         Grupo r; r.c0=(uint32_t)conds.size(); int gi=(int)grupos.size(); x=p; bool primera=true; std::vector<std::pair<Cond,const uint8_t*>> prim;
-        for(int i=0;i<nc;i++,x+=rU16(x)){ int t=rS16(x+2),n=rS16(x+4); Cond c{}; c.op=OPC(t,-n); c.neg=x[11]&1; c.ol=c.ol2=NO; if(t>=2) c.ol=(int16_t)olDe(rU16(x+6),t); params(c,x+16,x[12],t,n,false); if(t==-1&&n==-16) c.idx=bucleDe(c.e?aTxt(c.e->v):vacio); if(t==-1&&n==-24) r.conO=true; if(t>=2) limita(c,n); if(primera) prim.push_back({c,x}); primera=t==-1&&n==-24; conds.push_back(c); }
+        for(int i=0;i<nc;i++,x+=rU16(x)){ int t=rS16(x+2),n=rS16(x+4); Cond c{}; c.op=OPC(t,-n); c.neg=x[11]&1; c.ol=c.ol2=NO; if(t>=2) c.ol=(int16_t)olDe(rU16(x+6),t); params(c,x+16,x[12],t,n,false); if(t==-1&&n==-16) c.idx=bucleDe(c.e?aTxt(c.e->v):vacio); if(t==-1&&n==-24) r.conO=true; if(t>=2) limita(c,n); if(primera) prim.push_back({c,x}); primera=t==-1&&n==-24; if(c.e&&c.e->cte){ if(c.e->v.t==0){ c.kt=1; c.k=c.e->v.i; } else if(c.e->v.t==1&&c.e->v.s) c.kt=2; } conds.push_back(c); }
         r.nc=(uint16_t)nc; r.a0=(uint32_t)accs.size(); for(int i=0;i<na;i++,x+=rU16(x)){ int t=rS16(x+2),n=rS16(x+4); Accion a{}; a.op=OPC(t,n); a.ol=a.ol2=NO; if(t>=2) a.ol=(int16_t)olDe(rU16(x+6),t); params(a,x+14,x[12],t,n,true); if(t==-1&&(n==14||n==15)) a.idx=bucleDe(a.e?aTxt(a.e->v):vacio); accs.push_back(a); } r.na=(uint16_t)na;
         if(!pila.empty()){ bloques[pila.back()].g.push_back(gi); r.apagado=bloques[pila.back()].off||bloques[pila.back()].offPadre; } grupos.push_back(r); for(auto& c:prim) apunta(gi,c.first,c.second); }
+    for(auto* l:M.listas) l->enCual.clear(); for(size_t q=0;q<M.cuales.size();q++) for(auto* l:M.cuales[q].L) l->enCual.push_back((int)q);
     for(auto* v:{&lSiempre,&lInicio,&lFin}) v->erase(std::unique(v->begin(),v->end()),v->end());
     for(auto& a:accs) if(a.op==OPC(-1,6)||a.op==OPC(-1,7)){ int k=-1; for(auto& i:porId) if(i.first==a.idx) k=i.second; a.idx=k; }
     plat::registro("[eventos] %d grupos (%d nunca), %d condiciones, %d acciones, %d listas, %u KB\n",(int)grupos.size(),quitados,(int)conds.size(),(int)accs.size(),(int)M.listas.size(),(unsigned)(evMemoria()>>10)); }
 static void apaga(int b,bool off){ Bloque& k=bloques[b]; bool e=k.off||off; for(int g:k.g) grupos[g].apagado=e; for(int h:k.hijos){ bloques[h].offPadre=e; apaga(h,e); } }
 // ---------------------------------------------------------------- seleccion
+static inline bool comparaE(int a,int b,int c){ switch(c){ case 0: return a==b; case 1: return a!=b; case 2: return a<=b; case 3: return a<b; case 4: return a>=b; default: return a>b; } }
 static inline void toca(Lista& l){ if(l.ev==evN) return; l.ev=evN; if(orVacio) l.sel=nullptr; else { l.sel=l.prim; for(Obj* o=l.prim;o;o=o->sig) o->sel=o->sig; } if(enOr) tocadas.push_back(&l); }
 template<class F> static bool filtraL(Lista& l,F f,bool neg){ if(l.ev!=evN&&!orVacio){ l.ev=evN; if(enOr) tocadas.push_back(&l); Obj** u=&l.sel; Obj* sig; l.sel=l.prim; (void)sig; Obj* o=l.prim; while(o){ o->sel=o->sig; if(f(o)!=neg){ u=&o->sel; } else *u=o->sel; o=o->sig; } return l.sel; }
     toca(l); Obj** u=&l.sel; while(Obj* o=*u){ if(f(o)!=neg) u=&o->sel; else *u=o->sel; } return l.sel; }
-template<class F> static bool filtra(int ol,F f,bool neg){ if(ol==NO) return false; if(ol>=0) return filtraL(*M.listas[ol],f,neg); bool r=false; for(auto* l:M.cuales[-ol-1].L) if(filtraL(*l,f,neg)) r=true; return r; }
-template<class F> static bool filtraC(const Cond& c,F v){ if(c.e->cte||c.e->fija){ Num b=evExp(c.e); int k=c.cmp; return filtra(c.ol,[&](Obj* o){ return compara(v(o),b,k); },c.neg); } return filtra(c.ol,[&](Obj* o){ return compara(v(o),evExp(c.e),c.cmp); },c.neg); }
+// En un grupo de objetos solo cuentan las listas con algo dentro: una vacia da lo mismo tocada que sin tocar
+static const std::vector<Lista*>& llenas(int ol){ Cual& q=M.cuales[-ol-1]; if(q.viejo){ q.viejo=false; q.V.clear(); for(auto* l:q.L) if(l->n) q.V.push_back(l); } return q.V; }
+template<class F> static bool filtra(int ol,F f,bool neg){ if(ol==NO) return false; if(ol>=0) return filtraL(*M.listas[ol],f,neg); bool r=false; for(auto* l:llenas(ol)) if(filtraL(*l,f,neg)) r=true; return r; }
+template<class F> static bool filtraC(const Cond& c,F v){ if(c.kt!=1&&(c.e->cte||c.e->fija)){ Num b=evExp(c.e); int k=c.cmp; return filtra(c.ol,[&](Obj* o){ return compara(v(o),b,k); },c.neg); } if(c.kt==1){ int b=c.k,m=c.cmp; return filtra(c.ol,[=](Obj* o){ const Num a=v(o); return a.t==0?comparaE(a.i,b,m):compara(a,Num(b),m); },c.neg); } return filtra(c.ol,[&](Obj* o){ return compara(v(o),evExp(c.e),c.cmp); },c.neg); }
 static void agrega(Obj* o){ Lista& l=*o->li; if(l.ev!=evN){ l.ev=evN; l.sel=o; o->sel=nullptr; if(enOr) tocadas.push_back(&l); return; } Obj** u=&l.sel; while(*u){ if(*u==o) return; u=&(*u)->sel; } *u=o; o->sel=nullptr; }
-static bool solapa(const Cond& c){ static std::vector<Obj*> B; B.clear(); auto mete=[&](Lista* l){ if(l->ev==evN){ for(Obj* o=l->sel;o;o=o->sel) B.push_back(o); } else if(!orVacio) for(Obj* o=l->prim;o;o=o->sig) B.push_back(o); }; if(c.ol2==NO) return c.neg&&filtra(c.ol,[](Obj*){ return true; },false); if(c.ol2>=0) mete(M.listas[c.ol2]); else for(auto* l:M.cuales[-c.ol2-1].L) mete(l);
-    if(B.empty()&&!c.neg){ if(c.ol!=NO) filtra(c.ol,[](Obj*){ return false; },false); return false; } for(Obj* b:B) b->marca&=~2;
-    bool r=filtra(c.ol,[&](Obj* a){ if(a->destr) return false; bool h=false; const int ax=a->izq(),ay=a->arr(),aw=ax+a->w,ah=ay+a->h; for(Obj* b:B) if(b->izq()<aw&&b->izq()+b->w>ax&&b->arr()<ah&&b->arr()+b->h>ay&&b!=a&&!b->destr&&M.choca(a,b)){ h=true; b->marca|=2; } return h; },c.neg); if(!r) return false;
-    if(c.ol2!=c.ol){ bool n=c.neg; filtra(c.ol2,[&](Obj* b){ return ((b->marca&2)!=0)!=n; },false); } return true; }
+static bool vacias(int ol){ auto v=[](Lista* l){ return l->ev==evN?!l->sel:orVacio||!l->prim; }; if(ol==NO) return true; if(ol>=0) return v(M.listas[ol]); for(auto* l:llenas(ol)) if(!v(l)) return false; return true; }
+static bool solapa(const Cond& c){ if(!enOr&&vacias(c.ol)) return false;   /* sin nadie que choque el grupo acaba aqui */
+    // Tramos de rectangulos del otro lado: los de una lista entera estan guardados; los de una ya filtrada se copian
+    static std::vector<Caja> B; static std::vector<std::pair<const Caja*,int>> T; static std::vector<Obj*> dados; B.clear(); T.clear(); auto pon=[](std::vector<Caja>& v,Obj* o){ int x=o->izq(),y=o->arr(); v.push_back({x,y,x+o->w,y+o->h,o}); };
+    auto mete=[&](Lista* l){ if(l->ev==evN){ for(Obj* o=l->sel;o;o=o->sel) pon(B,o); } else if(!orVacio&&l->prim){ if(!l->cajasV){ l->cajasV=true; l->cajas.clear(); for(Obj* o=l->prim;o;o=o->sig) pon(l->cajas,o); } T.push_back({l->cajas.data(),(int)l->cajas.size()}); } };
+    if(c.ol2==NO) return c.neg&&filtra(c.ol,[](Obj*){ return true; },false); if(c.ol2>=0) mete(M.listas[c.ol2]); else for(auto* l:llenas(c.ol2)) mete(l); if(!B.empty()) T.push_back({B.data(),(int)B.size()});
+    if(T.empty()&&!c.neg){ if(c.ol!=NO) filtra(c.ol,[](Obj*){ return false; },false); return false; } dados.clear();
+    bool r=filtra(c.ol,[&](Obj* a){ if(a->destr) return false; bool h=false; const int ax=a->izq(),ay=a->arr(),aw=ax+a->w,ah=ay+a->h; for(auto& t:T) for(const Caja *b=t.first,*f=b+t.second;b<f;b++) if(b->x<aw&&b->x1>ax&&b->y<ah&&b->y1>ay&&b->o!=a&&!b->o->destr&&M.choca(a,b->o)){ h=true; if(!(b->o->marca&2)){ b->o->marca|=2; dados.push_back(b->o); } } return h; },c.neg);
+    if(r&&c.ol2!=c.ol){ bool n=c.neg; filtra(c.ol2,[&](Obj* b){ return ((b->marca&2)!=0)!=n; },false); } for(Obj* o:dados) o->marca&=~2; return r; }
 static uint32_t claveCh(const Obj* o,int g){ return o->id*8191u+(uint32_t)g+1; }
 static bool yaEsta(Obj* o,uint32_t k){ bool n=std::find(o->chAhora.begin(),o->chAhora.end(),k)!=o->chAhora.end(); if(n) return true; o->chAhora.push_back(k); return std::find(o->chAntes.begin(),o->chAntes.end(),k)!=o->chAntes.end(); }
 static bool enOl(int ol,const Obj* o){ if(ol==NO) return false; if(ol>=0) return M.listas[ol]==o->li; for(auto* l:M.cuales[-ol-1].L) if(l==o->li) return true; return false; }
@@ -152,20 +161,20 @@ static bool enOl(int ol,const Obj* o){ if(ol==NO) return false; if(ol>=0) return
 static bool dispara(const Cond& c,int g,Obj* o,int dato,Obj* otro){ switch(c.op){ case OPC(-1,16): return c.idx==bucleAct; case OPC(-3,1): case OPC(-3,2): case OPC(-6,9): return true;
     case OPC(2,2): if(!enOl(c.ol,o)||(c.e?evEnt(c.e):c.idx)!=dato) return false; agrega(o); return true; case OPC(2,13): if(!enOl(c.ol,o)) return false; if(yaEsta(o,claveCh(o,g))) return false; agrega(o); return true;
     case OPC(2,14): { if(!((enOl(c.ol,o)&&enOl(c.ol2,otro))||(enOl(c.ol,otro)&&enOl(c.ol2,o)))) return false; if(yaEsta(o,claveCh(otro,g))||yaEsta(otro,claveCh(o,g))) return false; agrega(o); agrega(otro); return true; } } return false; }
-static bool evalua(Cond& c,Grupo& g){ switch(c.op){
+static bool evalua(Cond& c,Grupo& g){ dondeVa=1u<<16|c.op; switch(c.op){
     case OPC(-1,1): return true; case OPC(-1,7): if(!g.una){ g.una=true; g.guardada=-2; } return true;
     case OPC(-1,3): return compara(evExp(c.e),evExp(c.e2),c.cmp)!=(bool)c.neg;
     case OPC(-1,20): return compara(Num((size_t)c.idx<M.globS.size()?&M.globS[c.idx]:&vacio),evExp(c.e),c.cmp)!=(bool)c.neg;
-    case OPC(-1,28): case OPC(-1,29): case OPC(-1,30): case OPC(-1,31): case OPC(-1,32): case OPC(-1,33): return compara((size_t)c.idx<M.glob.size()?M.glob[c.idx]:Num(0),evExp(c.e),c.cmp)!=(bool)c.neg;
+    case OPC(-1,28): case OPC(-1,29): case OPC(-1,30): case OPC(-1,31): case OPC(-1,32): case OPC(-1,33): { if(c.kt==1&&(size_t)c.idx<M.glob.size()&&M.glob[c.idx].t==0) return comparaE(M.glob[c.idx].i,c.k,c.cmp)!=(bool)c.neg; return compara((size_t)c.idx<M.glob.size()?M.glob[c.idx]:Num(0),evExp(c.e),c.cmp)!=(bool)c.neg; }
     case OPC(-1,16): return false; case OPC(-3,1): return M.primera;
     case OPC(-2,1): return sonSuena(c.idx)==(bool)c.neg; case OPC(-2,8): return sonCanal(evEnt(c.e))==(bool)c.neg;
     case OPC(-4,4): c.est-=M.dtms; if(c.est<1){ c.est+=c.idx; if(c.est<1) c.est=c.idx; return true; } return false;
     case OPC(-4,8): if(c.est==0){ c.est=c.idx; return false; } c.est-=M.dtms; if(c.est<=0){ c.est=std::max(1,c.idx); return true; } return false;
     case OPC(-6,1): return (M.ent.tecla[c.idx&255]&&M.ent.pulsada[c.idx&255]==M.tic)!=(bool)c.neg; case OPC(-6,2): return (M.ent.tecla[c.idx&255]!=0)!=(bool)c.neg;
-    case OPC(2,42): case OPC(2,43): case OPC(2,27): { int i=c.idx; if((unsigned)i>=NVAL) return filtraC(c,[](Obj*){ return Num(0); }); if(c.e->cte&&c.e->v.t==0){ int k=c.e->v.i,m=c.cmp; return filtra(c.ol,[=](Obj* o){ const Num& v=o->val[i]; if(v.t==0) switch(m){ case 0: return v.i==k; case 1: return v.i!=k; case 2: return v.i<=k; case 3: return v.i<k; case 4: return v.i>=k; default: return v.i>k; } return compara(v,Num(k),m); },c.neg); } return filtraC(c,[i](Obj* o){ return o->val[i]; }); }
-    case OPC(2,24): case OPC(2,25): { if(c.e->fija){ int b=evEnt(c.e); uint32_t m=(unsigned)b<32?1u<<b:0; return filtra(c.ol,[m](Obj* o){ return (o->fl&m)!=0; },(c.op==OPC(2,24))!=(bool)c.neg); } return filtra(c.ol,[&](Obj* o){ int b=evEnt(c.e); return (unsigned)b<32&&(o->fl>>b&1); },(c.op==OPC(2,24))!=(bool)c.neg); }
+    case OPC(2,42): case OPC(2,43): case OPC(2,27): { int i=c.idx; if((unsigned)i>=NVAL) return filtraC(c,[](Obj*){ return Num(0); }); if(c.kt==1){ int k=c.k,m=c.cmp; return filtra(c.ol,[=](Obj* o){ const Num& v=o->val[i]; if(v.t==0) switch(m){ case 0: return v.i==k; case 1: return v.i!=k; case 2: return v.i<=k; case 3: return v.i<k; case 4: return v.i>=k; default: return v.i>k; } return compara(v,Num(k),m); },c.neg); } return filtraC(c,[i](Obj* o){ return o->val[i]; }); }
+    case OPC(2,24): case OPC(2,25): { if(c.kt==1||c.e->fija){ int b=c.kt==1?c.k:evEnt(c.e); uint32_t m=(unsigned)b<32?1u<<b:0; return filtra(c.ol,[m](Obj* o){ return (o->fl&m)!=0; },(c.op==OPC(2,24))!=(bool)c.neg); } return filtra(c.ol,[&](Obj* o){ int b=evEnt(c.e); return (unsigned)b<32&&(o->fl>>b&1); },(c.op==OPC(2,24))!=(bool)c.neg); }
     case OPC(2,17): case OPC(3,17): case OPC(7,17): return filtraC(c,[](Obj* o){ return Num(o->x); }); case OPC(2,16): case OPC(3,16): case OPC(7,16): return filtraC(c,[](Obj* o){ return Num(o->y); });
-    case OPC(2,36): { size_t i=(size_t)c.idx; return filtraC(c,[i](Obj* o){ return Num(i<o->str.size()?&o->str[i]:&vacio); }); }
+    case OPC(2,36): { size_t i=(size_t)c.idx; if(c.kt==2&&c.cmp<2){ const U16& k=*c.e->v.s; bool ig=c.cmp==0; return filtra(c.ol,[&,i,ig](Obj* o){ const U16& s=i<o->str.size()?o->str[i]:vacio; return (s.size()==k.size()&&s==k)==ig; },c.neg); } return filtraC(c,[i](Obj* o){ return Num(i<o->str.size()?&o->str[i]:&vacio); }); }
     case OPC(2,4): return solapa(c); case OPC(2,23): return filtra(c.ol,[](Obj* o){ return M.chocaFondo(o,true); },c.neg);
     case OPC(2,8): case OPC(3,8): { uint32_t m=(uint32_t)c.idx; return filtra(c.ol,[m](Obj* o){ return (m>>(o->dir&31)&1)!=0; },c.neg); }
     case OPC(2,1): return filtraC(c,[](Obj* o){ return Num(o->fCua?o->fCua-1:o->cua); });
@@ -189,7 +198,7 @@ static void ejecutaGrupo(int gi,Obj* o,int dato,Obj* otro,bool disp);
 static void bucle(int b,int n){ Bucle& k=bucles[b]; k.parar=false; uint32_t r=rondaN; int rep=repetir,ant=bucleAct; for(int i=0;n<0||i<n;i++){ bucleAct=b; enAcc=false; for(size_t j=0;j<k.g.size();j++) ejecutaGrupo(k.g[j],nullptr,0,nullptr,true); if(k.parar) break; if(M.fin) break; } bucleAct=ant; rondaN=r; repetir=rep; enAcc=true; }
 static inline void repite(Accion& a){ if(masObj){ a.rep=1; repetir=1; } }
 #define OB Obj* o=siguiente(a.ol,true); if(!o) return; repite(a)
-static void ejecuta(Accion& a){ switch(a.op){
+static void ejecuta(Accion& a){ dondeVa=2u<<16|a.op; switch(a.op){
     case OPC(-1,0): return; case OPC(-1,3): case OPC(-1,27): if((size_t)a.idx<M.glob.size()) M.glob[a.idx]=evExp(a.e); return; case OPC(-1,31): if((size_t)a.idx<M.glob.size()) M.glob[a.idx]=opera(2,M.glob[a.idx],evExp(a.e)); return; case OPC(-1,35): if((size_t)a.idx<M.glob.size()) M.glob[a.idx]=opera(4,M.glob[a.idx],evExp(a.e)); return;
     case OPC(-1,19): if((size_t)a.idx<M.globS.size()){ U16 s=aTxt(evExp(a.e)); M.globS[a.idx]=std::move(s); } return;
     case OPC(-1,6): if(a.idx>=0&&bloques[a.idx].off){ bloques[a.idx].off=false; if(!bloques[a.idx].offPadre) apaga(a.idx,false); } return; case OPC(-1,7): if(a.idx>=0&&!bloques[a.idx].off){ bloques[a.idx].off=true; apaga(a.idx,true); } return;
@@ -225,7 +234,7 @@ static void ejecuta(Accion& a){ switch(a.op){
     case 85: case 86: case 87: { OB; float v=(float)aDob(evExp(a.e)); if(v<0) v=0; if(n!=87&&o->ex!=v){ o->ex=v; o->cambio=true; } if(n!=86&&o->ey!=v){ o->ey=v; o->cambio=true; } if(o->cambio) M.mide(o); return; } }
     if(t>=32){ OB; const Ex* p[3]={a.e,a.e2,a.e3}; extAcc(t,n,o,p,a.np); return; } aviso("accion",t,n); }
 static void corre(Grupo& g){ if(g.una){ int32_t ant=g.guardada; g.guardada=(int32_t)M.vuelta; if(ant==(int32_t)M.vuelta||ant==(int32_t)M.vuelta-1) return; }
-    accN++; rondaN=0; repetir=0; enAcc=true; Accion* a=&accs[g.a0]; Accion* f=a+g.na; for(Accion* k=a;k<f;k++){ k->rep=0; ejecuta(*k); } while(repetir){ rondaN++; repetir=0; for(Accion* k=a;k<f;k++) if(k->rep){ k->rep=0; ejecuta(*k); } } enAcc=false; }
+    dondeVa=2; accN++; rondaN=0; repetir=0; enAcc=true; Accion* a=&accs[g.a0]; Accion* f=a+g.na; for(Accion* k=a;k<f;k++){ k->rep=0; ejecuta(*k); } while(repetir){ rondaN++; repetir=0; for(Accion* k=a;k<f;k++) if(k->rep){ k->rep=0; ejecuta(*k); } } enAcc=false; }
 static void ejecutaGrupo(int gi,Obj* o,int dato,Obj* otro,bool disp){ Grupo& g=grupos[gi]; if(g.apagado) return; Cond* c=&conds[g.c0]; Cond* f=c+g.nc; enOr=false; orVacio=false;
     if(!g.conO){ evN++; if(disp){ if(!dispara(*c,gi,o,dato,otro)) return; c++; } for(;c<f;c++) if(!evalua(*c,g)) return; corre(g); return; }
     marcaN++; bool alguna=false; static std::vector<Lista*> marcadas; marcadas.clear(); enOr=true;
@@ -235,5 +244,10 @@ static void ejecutaGrupo(int gi,Obj* o,int dato,Obj* otro,bool disp){ Grupo& g=g
 void evDispara(const std::vector<int>& L,Obj* o,int dato,Obj* otro){ for(size_t i=0;i<L.size();i++) ejecutaGrupo(L[i],o,dato,otro,true); }
 void evInicio(){ for(int g:lInicio) ejecutaGrupo(g,nullptr,0,nullptr,true); }
 void evFin(){ for(int g:lFin) ejecutaGrupo(g,nullptr,0,nullptr,true); }
-void evTic(){ if(nTemp>4096){ temp.resize(256); } nTemp=0; if(M.ent.alguna) for(int g:lTecla) ejecutaGrupo(g,nullptr,0,nullptr,true); if(M.primera) evInicio(); for(int g:lSiempre) ejecutaGrupo(g,nullptr,0,nullptr,false); }
+void evTic(){ if(nTemp>4096){ temp.resize(256); } nTemp=0; if(M.ent.alguna) for(int g:lTecla) ejecutaGrupo(g,nullptr,0,nullptr,true); if(M.primera) evInicio(); const int* g=lSiempre.data(); for(size_t i=0,n=lSiempre.size();i<n;i++){ if(i+4<n){ __builtin_prefetch(&grupos[g[i+4]]); __builtin_prefetch(&conds[grupos[g[i+2]].c0]); } dondeVa=2; if(!grupos[g[i]].apagado) ejecutaGrupo(g[i],nullptr,0,nullptr,false); } }
+// Perfilador por muestreo: otro nucleo mira 'dondeVa' cada 0,5 ms (en la consola no hay gprof)
+volatile uint32_t dondeVa=0; static std::unordered_map<uint32_t,uint32_t> muestras; static uint32_t nMues=0; static volatile bool sacando=false; static bool perfilando=false;
+static void muestrea(){ for(;;){ plat::duermeUs(500); if(sacando) continue; uint32_t d=dondeVa; if(muestras.size()<400||muestras.count(d)) muestras[d]++; nMues++; } }
+void evPerfilInicia(){ perfilando=true; muestras.reserve(512); plat::hilo(muestrea,2); }
+void evPerfilSaca(){ if(!perfilando||!nMues) return; sacando=true; plat::duermeUs(2000); std::vector<std::pair<uint32_t,uint32_t>> v; for(auto& m:muestras) v.push_back({m.second,m.first}); std::sort(v.rbegin(),v.rend()); std::string s; for(size_t i=0;i<v.size()&&i<28;i++){ char b[60]; uint32_t k=v[i].second,o=k&0xffff; static const char* F[]={"fuera","objetos","grupos","limpieza","dibujo"}; if(k<5) snprintf(b,60,"%s %.1f%%, ",F[k],v[i].first*100./nMues); else snprintf(b,60,"%s %d:%s%d %.1f%%, ",k>>16==1?"cond":"acc",(int)(o>>9)-8,k>>16==1?"-":"",(int)(o&511),v[i].first*100./nMues); s+=b; } plat::registro("[perfil] %u muestras: %s\n",(unsigned)nMues,s.c_str()); muestras.clear(); nMues=0; sacando=false; }
 void evPerfil(){ plat::registro("[eventos] textos temporales %d\n",(int)nTemp); }
