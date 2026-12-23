@@ -1,0 +1,44 @@
+// Sonido: 32 canales como el original. Efectos en memoria; musica en OGG leida por trozos en otro hilo.
+#include "motor.h"
+#include "plat.h"
+#include <vorbis/vorbisfile.h>
+#include <algorithm>
+#include <atomic>
+#include <memory>
+#include <mutex>
+static const int NC=32,AN=65536;   // AN: cuadros del anillo de musica
+struct Pcm { std::vector<int16_t> d; int ch=1,hz=44100; int64_t n=0; uint32_t uso=0; }; typedef std::shared_ptr<Pcm> PcmP;
+struct Musica { FILE* f=nullptr; OggVorbis_File v{}; bool ok=false; int ch=2,hz=44100; int64_t total=0; std::vector<int16_t> an; std::atomic<uint32_t> es{0},le{0}; std::atomic<bool> fin{false},quita{false}; int quedan=1; std::string ruta; ~Musica(){ if(ok) ov_clear(&v); else if(f) fclose(f); } }; typedef std::shared_ptr<Musica> MusP;
+struct Canal { PcmP p; MusP m; int h=-1; double pos=0; int64_t oido=0; int quedan=0; bool inf=false,pausa=false,vivo=false; int vol=100,frec=0; float vi=-1; }; static Canal C[NC]; static plat::Cerrojo mu; static std::unordered_map<int,PcmP> cache; static size_t enC=0; static uint32_t reloj=0; static int volG=100; static std::unordered_map<int,int> volM; static float aM=1,aE=1; static std::vector<MusP> cola; static double tMez=0; static int nMez=0; static bool hay=false;
+#ifdef __vita__
+static const size_t TOPE=20u<<20;
+#else
+static const size_t TOPE=128u<<20;
+#endif
+static PcmP carga(int h){ auto i=cache.find(h); if(i!=cache.end()){ i->second->uso=++reloj; return i->second; } Sonido s; if(!M.ccn.sonido(h,s)){ static int av=0; if(av++<10) plat::registro("[sonido] no puedo leer la muestra %d\n",h); return nullptr; } PcmP p(new Pcm); p->ch=std::min(2,s.canales); p->hz=s.hz; int bs=s.bits/8; if(bs<1||s.canales<1) return nullptr; p->n=(int64_t)s.pcm.size()/bs/s.canales; p->d.resize((size_t)p->n*p->ch); for(int64_t k=0;k<p->n;k++) for(int c=0;c<p->ch;c++){ const uint8_t* q=&s.pcm[(size_t)(k*s.canales+c)*bs]; p->d[(size_t)k*p->ch+c]=bs==1?(int16_t)((q[0]-128)*256):(int16_t)rS16(q+bs-2); }
+    enC+=p->d.size()*2; while(enC>TOPE&&!cache.empty()){ auto v=cache.end(); for(auto q=cache.begin();q!=cache.end();++q) if(q->second.use_count()==1&&(v==cache.end()||q->second->uso<v->second->uso)) v=q; if(v==cache.end()) break; enC-=v->second->d.size()*2; cache.erase(v); } p->uso=++reloj; cache[h]=p; return p; }
+static volatile bool quieto=false; void sonPausaTodo(bool p){ quieto=p; }
+static void mezcla(int16_t* o,int n){ static std::vector<float> z; double t0=plat::segundos(); z.assign((size_t)n*2,0.f); if(quieto){ memset(o,0,(size_t)n*4); return; } { std::lock_guard<plat::Cerrojo> q(mu); for(auto& c:C){ if(!c.vivo||c.pausa) continue; int vm=100; if(c.h>=0){ auto i=volM.find(c.h); if(i!=volM.end()) vm=i->second; } float v=c.vol*vm/10000.f*volG/100.f*(c.m?aM:aE)/32768; if(c.vi<0) c.vi=v; float dv=(v-c.vi)/n,g=c.vi;
+        if(c.p){ const Pcm& p=*c.p; const int16_t* d=p.d.data(); double paso=(c.frec?c.frec:p.hz)/48000.0,x=c.pos; for(int i=0;i<n;i++){ if(x>=p.n){ if(!c.inf&&--c.quedan<=0){ c.vivo=false; break; } x=p.n?fmod(x,(double)p.n):0; if(!p.n){ c.vivo=false; break; } } int64_t k=(int64_t)x,j=k+1<p.n?k+1:k; float f=(float)(x-k),l,r; if(p.ch==1) l=r=d[k]+(d[j]-d[k])*f; else { l=d[k*2]+(d[j*2]-d[k*2])*f; r=d[k*2+1]+(d[j*2+1]-d[k*2+1])*f; } z[i*2]+=l*g; z[i*2+1]+=r*g; g+=dv; x+=paso; } c.pos=x; }
+        else if(c.m&&c.m->ok){ Musica& m=*c.m; uint32_t e=m.es.load(std::memory_order_acquire),l=m.le; double paso=(c.frec?c.frec:m.hz)/48000.0,x=c.pos; const int16_t* d=m.an.data(); for(int i=0;i<n;i++){ uint32_t k=(uint32_t)x; if(k+1>=e-l){ if(m.fin) c.vivo=false; break; } uint32_t a=(l+k)%AN,b=(l+k+1)%AN; float f=(float)(x-k),L,R; if(m.ch==1) L=R=d[a]+(d[b]-d[a])*f; else { L=d[a*2]+(d[b*2]-d[a*2])*f; R=d[a*2+1]+(d[b*2+1]-d[a*2+1])*f; } z[i*2]+=L*g; z[i*2+1]+=R*g; g+=dv; x+=paso; } uint32_t k=(uint32_t)x; k=std::min(k,e-l); m.le.store(l+k,std::memory_order_release); c.oido+=k; c.pos=x-k; }
+        c.vi=v; if(!c.vivo){ c.p=nullptr; if(c.m){ c.m->quita=true; c.m=nullptr; } } } }
+    for(int i=0;i<n*2;i++){ float x=z[i]*32767; o[i]=(int16_t)(x>32767?32767:x<-32768?-32768:x); } tMez+=plat::segundos()-t0; nMez++; }
+static void hilo(){ static std::vector<MusP> v; for(;;){ { std::lock_guard<plat::Cerrojo> q(mu); v=cola; } for(auto& p:v){ Musica& m=*p; if(m.quita) continue; if(!m.ok){ m.f=fopen(m.ruta.c_str(),"rb"); if(!m.f||ov_open(m.f,&m.v,nullptr,0)<0){ plat::registro("[musica] no puedo abrir %s\n",m.ruta.c_str()); m.fin=true; m.quita=true; continue; } vorbis_info* i=ov_info(&m.v,-1); m.ch=std::min(2,i->channels); m.hz=(int)i->rate; m.total=ov_pcm_total(&m.v,-1); m.an.resize((size_t)AN*m.ch); std::lock_guard<plat::Cerrojo> q(mu); m.ok=true; }
+            for(int k=0;k<16&&!m.fin;k++){ uint32_t e=m.es,l=m.le.load(std::memory_order_acquire); if(e-l>AN-4096) break; int s,c=std::min<int>(2048,AN-e%AN); long r=ov_read(&m.v,(char*)&m.an[(size_t)(e%AN)*m.ch],c*2*m.ch,0,2,1,&s); if(r<=0){ if(m.quedan==0||--m.quedan>0){ if(ov_pcm_seek(&m.v,0)) m.fin=true; } else m.fin=true; continue; } m.es.store(e+(uint32_t)(r/2/m.ch),std::memory_order_release); } }
+        v.clear(); { std::vector<MusP> fuera; { std::lock_guard<plat::Cerrojo> q(mu); for(size_t i=0;i<cola.size();) if(cola[i]->quita){ fuera.push_back(cola[i]); cola.erase(cola.begin()+i); } else i++; } } plat::duerme(10); } }
+static void para(Canal& c){ if(c.m) c.m->quita=true; c.m=nullptr; c.p=nullptr; c.vivo=false; c.h=-1; }
+static Canal* elige(int canal){ if(canal>0) return canal<=NC?&C[canal-1]:nullptr; for(int i=0;i<NC;i++) if(!C[i].vivo) return &C[i]; return nullptr; }
+static void pone(Canal& c,int veces){ c.pos=0; c.oido=0; c.inf=veces<=0; c.quedan=veces; c.pausa=false; c.frec=0; c.vi=-1; c.vivo=true; }
+void sonInicia(){ hay=true; plat::hilo(hilo,1); plat::sonido(mezcla); }
+void sonToca(int h,int canal,int veces){ if(!hay||h<0) return; std::unique_lock<plat::Cerrojo> q(mu); q.unlock(); PcmP p=carga(h); if(!p) return; q.lock(); Canal* c=elige(canal); if(!c) return; int v=canal>0?c->vol:100; para(*c); c->p=p; c->h=h; c->vol=v; pone(*c,veces); }
+void sonArchivo(const U16& f,int canal,int veces){ if(!hay) return; MusP m(new Musica); m->ruta=rutaLee(f); m->quedan=std::max(0,veces); std::lock_guard<plat::Cerrojo> q(mu); Canal* c=elige(canal); if(!c) return; int v=canal>0?c->vol:100; para(*c); c->m=m; c->vol=v; pone(*c,veces); cola.push_back(m); }
+#define CANAL(c) std::lock_guard<plat::Cerrojo> q(mu); if((c)<1||(c)>NC)
+void sonPara(int c){ CANAL(c) return; para(C[c-1]); } void sonParaMuestra(int h){ std::lock_guard<plat::Cerrojo> q(mu); for(auto& c:C) if(c.vivo&&c.h==h) para(c); } void sonParaTodo(){ std::lock_guard<plat::Cerrojo> q(mu); for(auto& c:C) para(c); }
+void sonPausa(int c,bool p){ std::lock_guard<plat::Cerrojo> q(mu); if(c<=0){ for(auto& k:C) k.pausa=p; return; } if(c<=NC) C[c-1].pausa=p; }
+void sonVol(int c,int v){ CANAL(c) return; C[c-1].vol=std::max(0,std::min(100,v)); } void sonVolMuestra(int h,int v){ std::lock_guard<plat::Cerrojo> q(mu); volM[h]=std::max(0,std::min(100,v)); } void sonVolGeneral(int v){ std::lock_guard<plat::Cerrojo> q(mu); volG=std::max(0,std::min(100,v)); }
+void sonFrec(int c,int f){ CANAL(c) return; C[c-1].frec=f>0?std::min(f,200000):0; } void sonFrecMuestra(int h,int f){ std::lock_guard<plat::Cerrojo> q(mu); for(auto& c:C) if(c.vivo&&c.h==h) c.frec=f>0?std::min(f,200000):0; }
+bool sonSuena(int h){ std::lock_guard<plat::Cerrojo> q(mu); for(auto& c:C) if(c.vivo&&c.h==h) return true; return false; } bool sonCanal(int c){ CANAL(c) return false; return C[c-1].vivo; }
+int sonPos(int c){ CANAL(c) return 0; Canal& k=C[c-1]; if(!k.vivo) return 0; if(k.p) return (int)(k.pos*1000/std::max(1,k.p->hz)); if(!k.m->ok) return 0; int64_t p=k.oido; if(k.m->total>0) p%=k.m->total; return (int)(p*1000/k.m->hz); }
+int sonDur(int c){ CANAL(c) return 0; Canal& k=C[c-1]; if(!k.vivo) return 0; if(k.p) return (int)(k.p->n*1000/std::max(1,k.p->hz)); return k.m->ok?(int)(k.m->total*1000/k.m->hz):0; }
+int sonVolDe(int h){ std::lock_guard<plat::Cerrojo> q(mu); auto i=volM.find(h); return i==volM.end()?100:i->second; } void sonAjuste(float m,float e){ std::lock_guard<plat::Cerrojo> q(mu); aM=m; aE=e; }
+std::string sonEstado(){ std::lock_guard<plat::Cerrojo> q(mu); int v=0; for(auto& c:C) v+=c.vivo; char b[120]; snprintf(b,120,"%d canales, %.2f ms por mezcla, %.1f MiB de efectos",v,nMez?tMez*1000/nMez:0.,enC/1048576.); tMez=0; nMez=0; return b; }
