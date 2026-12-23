@@ -10,7 +10,7 @@ enum { NVAL=26, NTXT=10 };
 struct Obj; struct Ext;
 struct Lista { int oi=-1,tipo=0; Obj* prim=nullptr; int n=0; uint32_t ev=0; Obj* sel=nullptr; int nsel=0; uint32_t marca=0;       // seleccion en condiciones
     uint32_t acc=0,vuelta=0; uint8_t modo=0; bool mas=false; Obj *cur=nullptr,*sig=nullptr;                                          // recorrido en acciones
-    std::vector<int> finAnim,choque,choqueFondo; bool choca=false; };
+    std::vector<int> finAnim,choque,choqueFondo; bool choca=false; uint16_t lim=0; };   // lim: en que choques participa (0x100 objetos, 0x200 fondo, 0x400 salir del nivel)
 struct Cual { int id=0,tipo=0; std::vector<Lista*> L; uint32_t acc=0,vuelta=0; uint8_t modo=0; bool mas=false,tocada=false; size_t pos=0; Obj *cur=nullptr,*sig=nullptr; };
 struct Obj {
     int num=0,oi=0,tipo=0; uint32_t id=0; InfoObj* inf=nullptr; Lista* li=nullptr; Obj *sig=nullptr,*ant=nullptr,*sel=nullptr; uint8_t marca=0;
@@ -52,6 +52,6 @@ struct ExtOnda : Ext { int modo=0,dir=0,amp=0,des=0,ondas=1; }; struct ExtFoto :
 void extCrea(Obj* o); bool extCond(int tipo,int n,Obj* o,const Ex* const* p,int np,int ol2); void extAcc(int tipo,int n,Obj* o,const Ex* const* p,int np); Num extExp(int tipo,int n,Obj* o,const Num* a);
 int extAridad(int tipo,int n); double selValor(Obj* o,int i); bool extCaptura(); std::string rutaLee(const U16& s); std::string rutaEscribe(const U16& s); int teclaDe(const std::string& s);
 // son.cpp
-void sonInicia(); void sonToca(int h,int canal,int veces); void sonArchivo(const U16& f,int canal,int veces); void sonPara(int canal); void sonParaMuestra(int h); void sonParaTodo(); void sonPausa(int canal,bool p); void sonVol(int canal,int v); void sonVolMuestra(int h,int v); void sonVolGeneral(int v); void sonFrec(int canal,int f); void sonFrecMuestra(int h,int f); bool sonSuena(int h); bool sonCanal(int c); int sonPos(int c); int sonDur(int c); int sonVolDe(int h); void sonAjuste(float musica,float efectos); std::string sonEstado();
+void sonInicia(); void sonMudo(); void sonMudoPaso(); void sonToca(int h,int canal,int veces); void sonArchivo(const U16& f,int canal,int veces); void sonPara(int canal); void sonParaMuestra(int h); void sonParaTodo(); void sonPausa(int canal,bool p); void sonVol(int canal,int v); void sonVolMuestra(int h,int v); void sonVolGeneral(int v); void sonFrec(int canal,int f); void sonFrecMuestra(int h,int f); bool sonSuena(int h); bool sonCanal(int c); int sonPos(int c); int sonDur(int c); int sonVolDe(int h); void sonAjuste(float musica,float efectos); std::string sonEstado();
 // dib.cpp
 void dibInicia(); void dibCuadro(); void dibRemata(double fps,double ms); void dibEntra(); void dibSuelta(Obj* o); void dibPega(Obj* o); void dibCaptura(int w,int h); void dibCargaFuente(const std::string& ruta); std::string dibEstado(); int fxDe(const std::string& n); void dibFoto(const char* f);

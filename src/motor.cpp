@@ -62,7 +62,8 @@ void Motor::manejaObj(Obj* o){ if(o->muere){ anima(o,true); if(o->fAn!=5) matar.
     if(o->duerme){ if(z[0]<=o->w+x&&x<=z[2]&&z[1]<=o->h+y&&y<=z[3]) o->duerme=false; return; }
     if(o->flash){ o->flashC-=dtms; if(o->flashC<=0){ o->flashC+=o->flash; o->vis=!o->vis; } }
     if(o->tipo!=2) return; anima(o,true); if(o->cambio) trasMover(o);
-    if(!(o->inf->oe&0x4000)){ x=o->izq(); y=o->arr(); if(o->w+x<z[0]||z[2]<x||o->h+y<z[1]||z[3]<y){ if(z[4]<=o->w+x&&x<=z[6]&&z[5]<=o->h+y&&y<=z[7]) o->duerme=true; else if(!(o->inf->oe&0x2000)){ if(!o->destr){ o->destr=true; matar.push_back(o); } } } } }
+    // Como el original: si no es de sueno "manual", no se duerme nada que participe en choques o en entrar y salir del nivel
+    const uint32_t oe=o->inf->oe; if(!(oe&0x8000?oe&0x4000:(o->li->lim&0x500)||((o->li->lim&0x200)&&(cu.flags&0x20)))){ x=o->izq(); y=o->arr(); if(o->w+x<z[0]||z[2]<x||o->h+y<z[1]||z[3]<y){ if(z[4]<=o->w+x&&x<=z[6]&&z[5]<=o->h+y&&y<=z[7]) o->duerme=true; else if(!(o->inf->oe&0x2000)){ if(!o->destr){ o->destr=true; matar.push_back(o); } } } } }
 // ---- pantalla y capas
 void Motor::centra(int x,int y,int que){ int nx=pend?psx:sx,ny=pend?psy:sy; if(que&1) nx=std::max(0,std::min(x-ventW/2,cu.w-ventW)); if(que&2) ny=std::max(0,std::min(y-ventH/2,cu.h-ventH)); psx=nx; psy=ny; pend=true; }
 void Motor::aplicaScroll(){ int nx=pend?psx:sx,ny=pend?psy:sy; pend=false; int dx=nx-sx,dy=ny-sy; if(!dx&&!dy) return;

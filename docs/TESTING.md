@@ -6,7 +6,15 @@ Herramientas de prueba (no se tiran: acaban en el menú de trucos). Ver `../_Vit
 |---|---|---|
 | Prueba en PC | `tools/pc.sh <nombre> --escena n --pasos n --guion "tic:boton:dur,…" --fotos a,b` | Hoja de fotos y registro en `work/fotos/` |
 | Repetir botones | `--guion "tic:boton:dur:cada:veces"` | Pulsaciones repetidas |
-| Teletransporte | `--tele "tic:x:y,…"` | Llevar al jugador a un punto |
+| Teletransporte | `--tele "tic:x:y[:pasos],…"` | Llevar al jugador a un punto |
+| **Recorrido de salas** | PC: `tools/recorrido.sh [cuadros] ["7 8 9…"]` → registros y hojas de fotos en `work/recorrido/`. Consola: `tour.txt` en `ux0:data/pharaorebirth/` y entrar en una partida | Las 620 salas, una por una (unos 80 s en PC) |
+| `tour.txt` | `FRAMES n`, `DESDE i`, `LIMPIA` (recarga la fase en cada sala), `FOTOS` (solo PC), y `todas`, una escena (`9`) o una sala (`9-4.2`) | Vaciarlo al acabar |
+| `warp.txt` | una sala: `9-4.2` | Ir a esa sala al entrar en la partida |
+| Rellenar SALAS | consola: `salas_md.py rellenar docs/SALAS.md <registro>`; PC: `py tools/salas_notas.py` (solo Notas) | ✅ solo con registros de la consola |
+| Jefe | `tools/jefe.sh <nombre> <escena> <x:y> <oi> <paso>` | Lo coloca, pelea y le quita la vida |
+| Cambiar un valor | `--pon "tic:oi:valor:n[:cada:veces]"` (valor -1 = contador) | Vida, estados |
+| Saltar diálogos / música sin sonido | `--salta` · `--mudo` | Finales y créditos en modo rápido |
+| Mirar un objeto o variable | `PR_MIRA=oi PR_CADA=n` · `PR_GLOB=n` · `PR_INST=texto` · `PR_PLANO=esc:x0:y0:x1:y1` | Posición y valores · cambios de una global · dónde está · paredes |
 | Botones al azar | `--azar <semilla>` (empieza al acabar el guion) | Buscar caídas |
 | Lista de objetos | `--lista <tic>` | Capas y objetos en ese momento, también en Vita |
 | Igualdad | `tools/iguales.sh ref` antes del cambio y `tools/iguales.sh` después | Que una mejora de velocidad no cambie el juego (10 escenas) |

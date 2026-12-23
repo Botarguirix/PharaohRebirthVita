@@ -30,6 +30,7 @@ static void para(Canal& c){ if(c.m) c.m->quita=true; c.m=nullptr; c.p=nullptr; c
 static Canal* elige(int canal){ if(canal>0) return canal<=NC?&C[canal-1]:nullptr; for(int i=0;i<NC;i++) if(!C[i].vivo) return &C[i]; return nullptr; }
 static void pone(Canal& c,int veces){ c.pos=0; c.oido=0; c.inf=veces<=0; c.quedan=veces; c.pausa=false; c.frec=0; c.vi=-1; c.vivo=true; }
 void sonInicia(){ hay=true; plat::hilo(hilo,1); plat::sonido(mezcla); }
+void sonMudo(){ hay=true; plat::hilo(hilo,1); } void sonMudoPaso(){ static int16_t b[800*2]; for(int i=0;i<200;i++){ bool falta=false; { std::lock_guard<plat::Cerrojo> q(mu); for(auto& c:C) if(c.vivo&&!c.pausa&&c.m&&!c.m->fin&&(!c.m->ok||c.m->es-c.m->le<4096)) falta=true; } if(!falta) break; plat::duerme(1); } mezcla(b,800); }   // pruebas rapidas: la musica corre sin sonar, un paso de juego cada vez
 void sonToca(int h,int canal,int veces){ if(!hay||h<0) return; std::unique_lock<plat::Cerrojo> q(mu); q.unlock(); PcmP p=carga(h); if(!p) return; q.lock(); Canal* c=elige(canal); if(!c) return; int v=canal>0?c->vol:100; para(*c); c->p=p; c->h=h; c->vol=v; pone(*c,veces); }
 void sonArchivo(const U16& f,int canal,int veces){ if(!hay) return; MusP m(new Musica); m->ruta=rutaLee(f); m->quedan=std::max(0,veces); std::lock_guard<plat::Cerrojo> q(mu); Canal* c=elige(canal); if(!c) return; int v=canal>0?c->vol:100; para(*c); c->m=m; c->vol=v; pone(*c,veces); cola.push_back(m); }
 #define CANAL(c) std::lock_guard<plat::Cerrojo> q(mu); if((c)<1||(c)>NC)
