@@ -7,16 +7,13 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 |---|---|---|
 | Instalar en una consola y medir fps, RAM y VRAM | Elegir la consola y dar permiso | Aviso «sin hacer: condición -6:-9» (cualquier tecla): sin efecto visto |
 | Recorrer todas las fases (jefes, finales, mapa, tienda) | Jugar de principio a fin | Cruces blancas en las esquinas de la pantalla de idioma: ¿salen en el original? |
-| Arreglar el escenario en blanco | Comparar el sonido con el original de oído | Altura del salto frente al original |
+| Probar tienda, puntuación, jefes que faltan y finales | Comparar el sonido con el original de oído | Altura del salto frente al original |
 | Logros locales, táctil | Subir relojes a 500/222 si hiciera falta (más calor y desgaste) | «Arial» y «Tahoma» no se reparten: se usa otra letra del juego |
-
-## Fallo abierto (lo primero)
-- **Escenario en blanco en Vita3K** cuando el juego pone la capa 6 en modo «sumar» (fase 0, al cargar partida y tras la introducción). Solo se ven las barras de vida; el juego sigue a 60. En PC se ve bien, también con las mismas hojas DXT5. Descartado: cambiar el borrado del lienzo aparte, cambiar la mezcla y no pegar ese lienzo (sigue blanco). Falta mirar qué pasa al cambiar de lienzo a mitad de cuadro. ⬜ en consola.
 
 ## Probado
 | Qué | Estado |
 |---|---|
-| Guardar en el tótem y «Continue» | 🖥️ PC · en Vita3K escribe la partida y la carga (con el fallo de arriba) |
+| Guardar en el tótem y «Continue» | 🖥️ PC · 🖥️ Vita3K |
 | Jefe helicóptero → «To be continued» → escena → mapa → fase 0 | 🖥️ PC (con teletransporte) |
 | «Game over» y volver a la fase | 🖥️ PC |
 | Botones al azar en 13 escenas, unos 2 min de juego en cada una: sin caídas | 🖥️ PC |
@@ -41,10 +38,12 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 - vitaGL redondea cada textura comprimida a potencia de dos: sueltas, 82 MiB se volvían 148.
 - En Vita3K, dos hilos leyendo el mismo archivo con `sceIoPread` leen basura: candado.
 - En Vita3K las fotos hechas por el propio juego salen negras: usar `V3K_VENTANA` (foto de la ventana).
+- Salir del lienzo principal y volver a él a mitad de cuadro borra lo dibujado en Vita3K (escenario en blanco con capas en modo «sumar»): las capas con efecto se dibujan antes, cada una en su lienzo, y luego solo se pegan.
 
 ## Última build
 | Fecha | VPK (SHA-256) | RAM pico | VRAM pico | fps | Relojes | Estado |
 |---|---|---|---|---|---|---|
+| 23-12-2026 | `da223d9b4b48bc84281a5d1eece4e490fb93856a2fbe9e794a012323bef9ef78` | montón 15 de 96 MiB 🖥️; total ⬜ | texturas 68 MiB 🖥️; total ⬜ (Vita3K da cifras sin sentido) | 60 en Vita3K 🖥️ | ⬜ | Fases 0 y 14, guardar y cargar 🖥️ |
 
 ## Recortes hechos (desactivables)
 | Recorte | Por qué | Cómo se desactiva |
