@@ -5,7 +5,7 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 ## Qué falta
 | Lo puede hacer la IA | Solo el usuario | Abierto |
 |---|---|---|
-| Jefes que faltan en consola: verlos morir (escenas 8, 13 y 15), repetir la 16 y colocar el de la 12 | Probar los mandos y el sonido en la mano | Aviso «sin hacer: condición -6:-9» (cualquier tecla): sin efecto visto |
+| Jefes que faltan en consola: ver morir las últimas formas (escenas 13 y 15) y preparar las pruebas de la 12 y la 16 | Probar los mandos y el sonido en la mano | Aviso «sin hacer: condición -6:-9» (cualquier tecla): sin efecto visto |
 | Tirón de ~117 ms al entrar por primera vez en la 9-12.2 (¿lectura de un sonido?); audio a ~1,1 ms por cuadro en peleas (límite 1); VRAM muy justa | Jugar de principio a fin | Cruces blancas en las esquinas de la pantalla de idioma: ¿salen en el original? |
 | Llegar jugando a las 17 salas que el salto no alcanza ([SALAS](SALAS.md)) | Comparar el sonido con el original de oído | Altura del salto frente al original |
 | Logros locales, táctil | Subir relojes a 500/222 si hiciera falta (más calor y desgaste) | «Arial» y «Tahoma» no se reparten: se usa otra letra del juego |
@@ -25,7 +25,7 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 | Puntuación y mapa (elegir fase, guardar) | 🖥️ PC |
 | Tienda | no existe: ningún evento del juego gasta el dinero |
 | Botones al azar en las 10 fases (escenas 7 a 16), 1-2 min cada una: sin cierres ni errores; VRAM hasta 95,1 de 96 MiB | ✅ |
-| Jefes en la consola (teletransporte y vida quitada): 9, 10 y 14 pelean y mueren; 8, 13 y 15 pelean pero no se vio su muerte; en la 16 salió «game over» sin pelea (causa sin mirar); el de la 12 no se probó | ✅ parcial |
+| Jefes en la consola (teletransporte y vida quitada): 8, 9, 10 y 14 pelean y mueren; 13 y 15 pelean pero la última forma sigue con vida tras los golpes de prueba; 12 y 16 sin probar (no se reprodujeron bien ni en PC; el «game over» de la 16 lo causaba la prueba) | ✅ parcial |
 
 ## Hitos
 | # | Hito | Estado |

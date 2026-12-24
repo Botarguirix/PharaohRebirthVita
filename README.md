@@ -13,7 +13,7 @@ Port no oficial de *Pharaoh Rebirth+* (versión de Steam) a PS Vita. Es un motor
 | Arranque, menú, dificultad y primeras fases | Vistos en la consola |
 | Recorrido automático de 620 salas en la consola | Sin cierres: 576 a 55 fps o más, 1 un poco por debajo y 43 sin medir porque el salto automático no deja al jugador en la sala |
 | Botones al azar en las 10 fases, 1 o 2 minutos en cada una | Sin cierres |
-| Jefes en la consola (con ayudas: salto a la sala y vida quitada) | Tres vistos morir; en otros tres pelean pero no se vio el final; uno dio «game over» sin pelea y otro no se probó |
+| Jefes en la consola (con ayudas: salto a la sala y vida quitada) | Cuatro vistos morir; en otros dos pelean pero no se vio el final; dos sin probar |
 | Finales, mapa y puntuación | Probados solo en PC |
 | Partida completa jugada de principio a fin | Sin probar |
 | Memoria de vídeo | Muy justa: hasta 95 de los 96 MiB reservados |
