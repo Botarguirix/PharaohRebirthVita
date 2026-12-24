@@ -6,7 +6,7 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 | Lo puede hacer la IA | Solo el usuario | Abierto |
 |---|---|---|
 | Jefes que faltan en consola: ver morir las últimas formas (escenas 13 y 15) y preparar las pruebas de la 12 y la 16 | Probar los mandos y el sonido en la mano | Aviso «sin hacer: condición -6:-9» (cualquier tecla): sin efecto visto |
-| Una conversación larga con Andre (fase 11) | Jugar de principio a fin | Cruces blancas en las esquinas de la pantalla de idioma: ¿salen en el original? |
+| Ver la LiveArea abierta | Jugar de principio a fin | Cruces blancas en las esquinas de la pantalla de idioma: ¿salen en el original? |
 | Llegar jugando a las 17 salas que el salto no alcanza ([SALAS](SALAS.md)) | Comparar el sonido con el original de oído | Altura del salto frente al original |
 | Táctil | Subir relojes a 500/222 si hiciera falta (más calor y desgaste) | «Arial» y «Tahoma» no se reparten: se usa otra letra del juego |
 
@@ -52,7 +52,8 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 | MODS con logros y «L2 y R2» a la vista | ✅; ⬜ usar L2 y R2 con los dedos |
 | LiveArea personal (`tools/make_livearea_personal.py`; con `-DPUBLICO=1` va la original): burbuja vista; fondo instalado | ✅ burbuja; ⬜ pantalla de la LiveArea |
 
-- `[parado]` en el registro: el sistema tuvo el juego en pausa (visto 32,8 s); no es un cuelgue del juego. `[cuelgue]`: 10 s sin dibujar, con el punto donde estaba.
+- Charla con Andre y Fernand (fase 11, 24-12-2026) ✅: unos 80 s a 60 fps con el jefe atacando a la vez; lógica 4,1-5,2 ms, VRAM 79,1 de 96 MiB, sonido 0,13-0,31 ms. Se repite con `--escena 11 --tele 120:3380:350:90 --guion 320:x:4:40:120,500:der:30:200:20`.
+- `[parado]` en el registro: el sistema tuvo el juego en pausa (visto 32,8 s); no es un cuelgue del juego. Visto tres veces (32,8 s al arrancar, 6,1 s y 5,4 s); causa sin saber. La charla con Andre, repetida sin capturas de pantalla, no paró, pero una prueba no basta para culpar a las capturas. `[cuelgue]`: 10 s sin dibujar, con el punto donde estaba.
 
 ## Cómo funciona
 - `src/ccn` lee los datos de Multimedia Fusion 2 · `src/motor` objetos y choques · `src/eventos` eventos · `src/ext` extensiones · `src/dib` dibujo · `src/img` imágenes · `src/son` sonido · `src/mods` menú MODS (SELECT) · `src/logros` logros (acción 102 de Steamworks) · `src/jpg.h` iconos JPG.
