@@ -6,7 +6,7 @@ Port no oficial de *Pharaoh Rebirth+* (versión de Steam) a PS Vita. Es un motor
 
 ## Estado
 
-> **En desarrollo. Ya arranca y se juega en una PS Vita** (PCH-1010, firmware 3.65), pero nadie ha jugado todavía una partida completa. Hay una versión preliminar en [Releases](https://github.com/Botarguirix/PharaohRebirthVita/releases).
+> **En desarrollo. Ya arranca y se juega en una PS Vita** (PCH-1010, firmware 3.65), pero nadie ha jugado todavía una partida completa. La versión 0.8 se descarga en [Releases](https://github.com/Botarguirix/PharaohRebirthVita/releases/latest).
 
 | Qué | Cómo está |
 |---|---|
