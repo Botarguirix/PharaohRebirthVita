@@ -5,7 +5,7 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 ## Qué falta
 | Lo puede hacer la IA | Solo el usuario | Abierto |
 |---|---|---|
-| Botones al azar y jefes en la consola | Probar los mandos y el sonido en la mano | Aviso «sin hacer: condición -6:-9» (cualquier tecla): sin efecto visto |
+| Jefes que faltan en consola: verlos morir (escenas 8, 13 y 15), repetir la 16 y colocar el de la 12 | Probar los mandos y el sonido en la mano | Aviso «sin hacer: condición -6:-9» (cualquier tecla): sin efecto visto |
 | Tirón de ~117 ms al entrar por primera vez en la 9-12.2 (¿lectura de un sonido?); audio a ~1,1 ms por cuadro en peleas (límite 1); VRAM muy justa | Jugar de principio a fin | Cruces blancas en las esquinas de la pantalla de idioma: ¿salen en el original? |
 | Llegar jugando a las 17 salas que el salto no alcanza ([SALAS](SALAS.md)) | Comparar el sonido con el original de oído | Altura del salto frente al original |
 | Logros locales, táctil | Subir relojes a 500/222 si hiciera falta (más calor y desgaste) | «Arial» y «Tahoma» no se reparten: se usa otra letra del juego |
@@ -24,6 +24,8 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 | Finales 1, 2 y 3: diálogo, créditos, «Thank you» y vuelta al mapa | 🖥️ PC |
 | Puntuación y mapa (elegir fase, guardar) | 🖥️ PC |
 | Tienda | no existe: ningún evento del juego gasta el dinero |
+| Botones al azar en las 10 fases (escenas 7 a 16), 1-2 min cada una: sin cierres ni errores; VRAM hasta 95,1 de 96 MiB | ✅ |
+| Jefes en la consola (teletransporte y vida quitada): 9, 10 y 14 pelean y mueren; 8, 13 y 15 pelean pero no se vio su muerte; en la 16 salió «game over» sin pelea (causa sin mirar); el de la 12 no se probó | ✅ parcial |
 
 ## Hitos
 | # | Hito | Estado |
@@ -34,6 +36,10 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 | H3 | Partida completa jugable | ⬜ |
 | H4 | 55-60 fps medidos en las zonas pesadas (objetivo del usuario: no hace falta clavar 60) | en curso |
 | H5 | Publicación (VPK público solo con el motor) | ⬜ |
+
+## Pendiente de arreglar
+- El panel trasero hace de L2/R2 y no hay opción en MODS para apagarlo (`ponTactil` no se llama desde ningún sitio): un dedo apoyado deja el botón pulsado.
+- MODS dejaba elegir la última escena, vacía: corregido en `src/mods.cpp`, sin instalar en la consola.
 
 ## Cómo funciona
 - `src/ccn` lee los datos de Multimedia Fusion 2 · `src/motor` objetos y choques · `src/eventos` eventos · `src/ext` extensiones · `src/dib` dibujo · `src/img` imágenes · `src/son` sonido · `src/mods` menú MODS (SELECT).
