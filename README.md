@@ -6,16 +6,19 @@ Port no oficial de *Pharaoh Rebirth+* (versión de Steam) a PS Vita. Es un motor
 
 ## Estado
 
-> **En desarrollo. Todavía no se ha probado en una PS Vita**, solo en PC y en el emulador Vita3K. No hay VPK para descargar.
+> **En desarrollo. Ya arranca y se juega en una PS Vita** (PCH-1010, firmware 3.65), pero nadie ha jugado todavía una partida completa. No hay VPK para descargar.
 
 | Qué | Cómo está |
 |---|---|
-| Fases, jefes, finales, mapa y puntuación | Probados en PC con ayudas (saltos a la sala y vida quitada a los jefes). Quedan partes sin confirmar |
+| Arranque, menú, dificultad y primeras fases | Vistos en la consola |
+| Recorrido automático de 620 salas en la consola | Sin cierres: 576 a 55 fps o más, 1 un poco por debajo y 43 sin medir porque el salto automático no deja al jugador en la sala |
+| Botones al azar en las 10 fases, 1 o 2 minutos en cada una | Sin cierres |
+| Jefes en la consola (con ayudas: salto a la sala y vida quitada) | Tres vistos morir; en otros tres pelean pero no se vio el final; uno dio «game over» sin pelea y otro no se probó |
+| Finales, mapa y puntuación | Probados solo en PC |
 | Partida completa jugada de principio a fin | Sin probar |
-| Recorrido de 620 salas | 571 bien en PC; 49 no se alcanzan con el salto automático |
-| Velocidad | 60 fps en una muestra de salas en Vita3K. En consola, sin medir |
-| Memoria | Sin medir en consola. La de vídeo puede ir muy justa |
-| Guardar y continuar | Funciona en PC y Vita3K |
+| Memoria de vídeo | Muy justa: hasta 95 de los 96 MiB reservados |
+| Sonido | Falta compararlo de oído con el original |
+| Guardar y continuar | Funciona en PC y Vita3K; en la consola, sin comprobar aparte |
 | Idiomas | Los del juego: inglés y japonés. No hay español |
 
 El detalle está en [docs/ROADMAP.md](docs/ROADMAP.md) y [docs/SALAS.md](docs/SALAS.md).
@@ -63,6 +66,7 @@ El ejecutable busca el juego en la carpeta habitual de Steam; con la variable `P
 ## Uso
 
 - **SELECT** abre el menú MODS: letra, tamaño de pantalla, suavizado, contador de fps e ir a una fase.
+- La mitad de arriba del panel trasero hace de L2/R2; por ahora no se puede desactivar.
 
 ## Organización
 
