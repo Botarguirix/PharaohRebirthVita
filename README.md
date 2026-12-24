@@ -65,7 +65,7 @@ El ejecutable busca el juego en la carpeta habitual de Steam; con la variable `P
 
 ## Uso
 
-- **SELECT** abre el menú MODS: letra, tamaño de pantalla, suavizado, contador de fps e ir a una fase.
+- **SELECT** abre el menú MODS: letra, tamaño de pantalla, suavizado, contador de fps, L2 y R2, logros e ir a una fase.
 - La mitad de arriba del panel trasero hace de L2/R2; por ahora no se puede desactivar.
 
 ## Organización

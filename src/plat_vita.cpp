@@ -24,6 +24,7 @@ static SceKernelLwMutexWork gSfp __attribute__((aligned(16))); static int gSfpOk
 extern "C" void* __real___sfp(void* r); extern "C" void* __wrap___sfp(void* r){ if(gSfpOk>=0) sceKernelLockLwMutex(&gSfp,1,nullptr); void* f=__real___sfp(r); if(gSfpOk>=0) sceKernelUnlockLwMutex(&gSfp,1); return f; }
 #include <malloc.h>
 #include <psp2/apputil.h>
+extern volatile uint32_t dondeVa; std::string imgCrudo();   // para el vigilante
 #include <psp2/system_param.h>
 #include <psp2/kernel/sysmem.h>
 namespace plat {
@@ -39,7 +40,12 @@ static int hiloReg(SceSize,void*){ for(;;){ regVuelca(); sceKernelDelayThread(30
 static int creaReg(){ int t=sceKernelCreateThread("registro",hiloReg,0x10000100+20,0x10000,0,SCE_KERNEL_CPU_MASK_USER_1,nullptr); if(t>=0) sceKernelStartThread(t,0,nullptr); return t; }
 void registro(const char* f,...){ va_list a; char b[1056]; int h0=snprintf(b,32,"%7.2f ",sceKernelGetProcessTimeWide()/1e6); va_start(a,f); vsnprintf(b+h0,sizeof b-h0,f,a); va_end(a); sceClibPrintf("%s",b);
     Cerrojo& c=llaveReg(); c.lock(); colaReg+=b; c.unlock(); static int t=creaReg(); if(t<0) regVuelca(); }
-bool iniciar(const char*){ { SceAppUtilInitParam a{}; SceAppUtilBootParam b{}; sceAppUtilInit(&a,&b); }
+// Vigilante: si pasan 10 s sin presentar un cuadro, apunta en que estaba y a que espera el hilo del juego
+static volatile uint64_t latido=0; static SceUID principal=0;
+static int vigila(SceSize,void*){ bool dicho=false; int64_t dif=0; for(;;){ sceKernelDelayThread(500000); { int64_t d=(int64_t)sceKernelGetSystemTimeWide()-(int64_t)sceKernelGetProcessTimeWide(); if(dif&&d-dif>1000000) registro("[parado] el sistema tuvo el juego en pausa %.1f s\n",(d-dif)/1e6); dif=d; } uint64_t l=latido,a=sceKernelGetProcessTimeWide(); if(!l||a<l+10000000){ dicho=false; continue; } if(dicho) continue; dicho=true; SceKernelThreadInfo i; memset(&i,0,sizeof i); i.size=sizeof i; sceKernelGetThreadInfo(principal,&i);
+    registro("[cuelgue] %.0f s sin cuadro: donde %x, hilo estado %x espera %x id %x, %s\n",(a-l)/1e6,(unsigned)dondeVa,(unsigned)i.status,(unsigned)i.waitType,(unsigned)i.waitId,imgCrudo().c_str()); } return 0; }
+bool iniciar(const char*){ principal=sceKernelGetThreadId(); { SceUID v=sceKernelCreateThread("vigila",vigila,0x10000100+15,0x4000,0,SCE_KERNEL_CPU_MASK_USER_1,nullptr); if(v>=0) sceKernelStartThread(v,0,nullptr); }
+     { SceAppUtilInitParam a{}; SceAppUtilBootParam b{}; sceAppUtilInit(&a,&b); }
     scePowerSetArmClockFrequency(444); scePowerSetBusClockFrequency(222); scePowerSetGpuClockFrequency(222); scePowerSetGpuXbarClockFrequency(166); sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(),SCE_KERNEL_CPU_MASK_USER_0);
     sceIoMkdir("ux0:data",0777); sceIoMkdir(CARPETA,0777); sceIoMkdir(CARPETA "/partidas",0777); sceIoMkdir(CARPETA "/cache",0777); sceIoMkdir(CARPETA "/data",0777);
     SceIoStat st; if(sceIoGetstat("ur0:data/libshacccg.suprx",&st)<0 && sceIoGetstat("ur0:data/external/libshacccg.suprx",&st)<0) registro("[aviso] falta ur0:data/libshacccg.suprx\n");
@@ -56,7 +62,7 @@ bool cuadro(Mando& m){
     auto e=[](uint8_t v){ return (v-127.5f)/127.5f; }; m.lx=e(c.lx); m.ly=e(c.ly); m.rx=e(c.rx); m.ry=e(c.ry);
     m.pulsado=b&~m.b; m.b=b; return true;
 }
-void presentar(){ vglSwapBuffers(GL_FALSE); }
+void presentar(){ latido=sceKernelGetProcessTimeWide(); vglSwapBuffers(GL_FALSE); }
 void sinEspera(){}
 bool espanol(){ int l=0; sceAppUtilSystemParamGetInt(SCE_SYSTEM_PARAM_ID_LANG,&l); return l==SCE_SYSTEM_PARAM_LANG_SPANISH; }
 std::string memoria(){ struct mallinfo k=mallinfo(); SceKernelFreeMemorySizeInfo i{}; i.size=sizeof i; sceKernelGetFreeMemorySize(&i); double m=1048576.; double vt=vglMemTotal(VGL_MEM_VRAM)/m,vl=vglMemFree(VGL_MEM_VRAM)/m,rt=vglMemTotal(VGL_MEM_RAM)/m,rl=vglMemFree(VGL_MEM_RAM)/m; char b[300]; snprintf(b,300,"VRAM %.1f de %.0f MiB (tope 112)%s, monton %.1f de 96 MiB%s, RAM de vitaGL %.1f de %.0f, libre fuera %.1f",vt-vl,vt,vl<4?" [VMEM-bound] texturas":"",k.uordblks/m,k.uordblks/m>90?" [RAM-bound] datos del juego":"",rt-rl,rt,i.size_user/m); return b; }

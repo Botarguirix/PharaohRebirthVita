@@ -36,7 +36,7 @@ struct CCN {
     bool abrir(const char* ruta);
     bool cuadro(int n,Cuadro& c);                  // n = indice en el orden de la aplicacion
     bool imagen(int h,Imagen& im); const Medida& medida(int h) const { static const Medida z{}; return h>=0&&h<(int)med.size()?med[h]:z; }
-    bool sonido(int h,Sonido& s); int sonidoPorNombre(const std::string& n) const;
+    bool sonido(int h,Sonido& s); int nSonidos() const { return (int)son.size(); } bool haySonido(int h) const { return h>=0&&h<nSonidos()&&son[h].tam; } int sonidoPorNombre(const std::string& n) const;
     int nImagenes() const { return (int)med.size(); }
     std::string cacheMedidas;                      // archivo donde guardar las medidas de las imagenes (leerlas todas cuesta)
 private:

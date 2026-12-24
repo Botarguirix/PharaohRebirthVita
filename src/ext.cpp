@@ -1,5 +1,6 @@
 // Las 21 extensiones que usa el juego, hechas a mano a partir de lo que hacen las originales.
 #include "motor.h"
+#include "logros.h"
 #include "plat.h"
 #include <algorithm>
 struct ExtLista : Ext { std::vector<U16> L; }; struct ExtIni : Ext { U16 archivo; std::vector<std::pair<std::string,std::string>> v; bool leido=false; }; struct ExtTexto : Ext { U16 s; }; struct ExtJoy : Ext { bool quitado[2]={false,false}; };
@@ -41,7 +42,8 @@ bool extCond(int t,int n,Obj* o,const Ex* const* p,int np,int ol2){ switch(t*100
     case 37081: { int k=teclaDe(utf8(aTxt(evExp(p[0])))); return k&&M.ent.tecla[k]; } case 39082: return false; case 46082: return evSoloUno(ol2,selValor,evEnt(p[0]),true); case 46083: return evSoloUno(ol2,selValor,evEnt(p[0]),false); }
     static int a=0; if(a++<20) plat::registro("[ext] condicion sin hacer %d:%d\n",t,n); return false; }
 void extAcc(int t,int n,Obj* o,const Ex* const* p,int np){ auto T=[&](int i){ return aTxt(evExp(p[i])); }; auto E=[&](int i){ return i<np?evEnt(p[i]):0; }; switch(t){
-    case 34: case 38: case 39: case 47: case 50: case 51: case 52: return;
+    case 47: if(n==102) logroGana(utf8(T(0))); return;   // Steamworks: logro conseguido
+    case 34: case 38: case 39: case 50: case 51: case 52: return;
     case 33: if(n==90) dibCaptura(640,480); return;
     case 35: { auto* e=(ExtLista*)o->ext; int c=(int)e->L.size(); switch(n){ case 80: cargaLista(e,rutaLee(T(0))); return; case 84: guardaLista(e,rutaEscribe(T(0))); return; case 85: e->L.clear(); return; case 86: e->L.push_back(T(0)); return;
             case 87: { int k=E(0)-1; U16 s=T(1); if(k<0||k>c) k=c; e->L.insert(e->L.begin()+k,s); return; } case 88: { int k=E(0)-1; if(k>=0&&k<c) e->L.erase(e->L.begin()+k); return; } case 110: { int k=E(0)-1; U16 s=T(1); if(k>=0&&k<c) e->L[k]=s; return; } } break; }

@@ -1,0 +1,22 @@
+#pragma once
+// JPEG base (los iconos de Steam, 64x64): Huffman, 8 bits, hasta 3 componentes. Devuelve RGBA; vacio si no es de este tipo.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+struct Jpg { int w=0,h=0; std::vector<uint8_t> px;
+    bool lee(const std::vector<uint8_t>& d){ struct Huf{ uint8_t n[17]={},v[256]={}; int min[17]={},max[18]={},ini[17]={}; bool ok=false; } H[2][4]; uint16_t Q[4][64]={}; struct Com{ int id=0,h=1,v=1,q=0,dc=0,ac=0,pred=0,an=0,al=0; std::vector<uint8_t> p; } C[3]; int nc=0,rst=0; size_t q=2; static const uint8_t Z[64]={0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63};
+        if(d.size()<4||d[0]!=0xff||d[1]!=0xd8) return false; auto b16=[&](size_t i){ return i+1<d.size()?d[i]<<8|d[i+1]:0; };
+        for(;;){ while(q<d.size()&&d[q]!=0xff) q++; while(q<d.size()&&d[q]==0xff) q++; if(q>=d.size()) return false; int m=d[q++]; if(m==0xd9) return false; size_t l=b16(q),f=q+l,p=q+2; if(l<2||f>d.size()) return false;
+            if(m==0xdb) while(p<f){ int a=d[p++],t=a&3,b=a>>4; if(p+(b?128:64)>f) return false; for(int i=0;i<64;i++){ Q[t][Z[i]]=(uint16_t)(b?b16(p):d[p]); p+=b?2:1; } }
+            else if(m==0xc4) while(p+17<=f){ int a=d[p++]; Huf& u=H[a>>4&1][a&3]; int n=0; for(int i=1;i<=16;i++) n+=u.n[i]=d[p++]; if(n>256||p+n>f) return false; for(int i=0;i<n;i++) u.v[i]=d[p++]; int c=0,k=0; for(int i=1;i<=16;i++){ u.min[i]=c; u.ini[i]=k; c+=u.n[i]; k+=u.n[i]; u.max[i]=u.n[i]?c-1:-1; c<<=1; } u.ok=true; }
+            else if(m==0xc0){ if(l<9||d[p]!=8) return false; h=b16(p+1); w=b16(p+3); nc=d[p+5]; if((nc!=1&&nc!=3)||w<1||h<1||w>1024||h>1024||p+6+3*nc>f) return false; for(int i=0;i<nc;i++){ C[i].id=d[p+6+3*i]; C[i].h=d[p+7+3*i]>>4; C[i].v=d[p+7+3*i]&15; C[i].q=d[p+8+3*i]&3; if(C[i].h<1||C[i].h>4||C[i].v<1||C[i].v>4) return false; } }
+            else if(m==0xc2) return false; else if(m==0xdd) rst=b16(p); else if(m==0xda){ if(!nc||d[p]!=nc) return false; for(int i=0;i<nc;i++) for(int k=0;k<nc;k++) if(C[k].id==d[p+1+2*i]){ C[k].dc=d[p+2+2*i]>>4&3; C[k].ac=d[p+2+2*i]&3; } q=f; break; } q=f; }
+        int hm=1,vm=1; for(int i=0;i<nc;i++){ hm=std::max(hm,C[i].h); vm=std::max(vm,C[i].v); } int mx=(w+8*hm-1)/(8*hm),my=(h+8*vm-1)/(8*vm); for(int i=0;i<nc;i++){ C[i].an=mx*C[i].h*8; C[i].al=my*C[i].v*8; C[i].p.assign((size_t)C[i].an*C[i].al,0); }
+        uint32_t bu=0; int nb=0; bool mal=false; auto bit=[&]()->int{ if(!nb){ int b=q<d.size()?d[q++]:0; if(b==0xff){ int s=q<d.size()?d[q]:0; if(s==0) q++; else { q--; b=0; } } bu=(uint32_t)b; nb=8; } return bu>>--nb&1; }; auto bits=[&](int n){ int r=0; while(n--) r=r<<1|bit(); return r; }; auto ext=[&](int n){ if(!n) return 0; int r=bits(n); return r<1<<(n-1)?r-(1<<n)+1:r; };
+        auto cod=[&](Huf& u){ int c=0; for(int i=1;i<=16;i++){ c=c<<1|bit(); if(u.max[i]>=0&&c<=u.max[i]&&c>=u.min[i]) return (int)u.v[u.ini[i]+c-u.min[i]]; } mal=true; return 0; };
+        static float K[8][8]; static bool hay=false; if(!hay){ for(int x=0;x<8;x++) for(int u=0;u<8;u++) K[x][u]=(float)(cos((2*x+1)*u*M_PI/16)*(u?0.5:0.35355339059327373)); hay=true; }
+        int cu=0; for(int j=0;j<my;j++) for(int i=0;i<mx;i++){ if(rst&&cu&&cu%rst==0){ nb=0; while(q+1<d.size()&&!(d[q]==0xff&&d[q+1]>=0xd0&&d[q+1]<=0xd7)) q++; q+=2; for(auto& c:C) c.pred=0; } cu++;
+            for(int c=0;c<nc;c++) for(int v=0;v<C[c].v;v++) for(int s=0;s<C[c].h;s++){ float F[64]={},G[64]; Com& k=C[c]; k.pred+=ext(cod(H[0][k.dc])&15); F[0]=(float)k.pred*Q[k.q][0]; for(int n=1;n<64;n++){ int a=cod(H[1][k.ac]); if(!(a&15)){ if(a!=0xf0) break; n+=15; continue; } n+=a>>4; if(n>63) return false; F[Z[n]]=(float)ext(a&15)*Q[k.q][Z[n]]; } if(mal) return false;
+                for(int y=0;y<8;y++) for(int x=0;x<8;x++){ float t=0; for(int u=0;u<8;u++) t+=K[x][u]*F[y*8+u]; G[y*8+x]=t; } for(int x=0;x<8;x++) for(int y=0;y<8;y++){ float t=128.5f; for(int u=0;u<8;u++) t+=K[y][u]*G[u*8+x]; k.p[(size_t)((j*k.v+v)*8+y)*k.an+(i*k.h+s)*8+x]=(uint8_t)std::max(0.f,std::min(255.f,t)); } } }
+        px.resize((size_t)w*h*4); for(int y=0;y<h;y++) for(int x=0;x<w;x++){ float V[3]={0,128,128}; for(int c=0;c<nc;c++) V[c]=C[c].p[(size_t)(y*C[c].v/vm)*C[c].an+x*C[c].h/hm]; auto t=[](float f){ return (uint8_t)std::max(0.f,std::min(255.f,f+.5f)); }; uint8_t* o=&px[((size_t)y*w+x)*4]; o[0]=t(V[0]+1.402f*(V[2]-128)); o[1]=t(V[0]-.344136f*(V[1]-128)-.714136f*(V[2]-128)); o[2]=t(V[0]+1.772f*(V[1]-128)); o[3]=255; } return true; } };

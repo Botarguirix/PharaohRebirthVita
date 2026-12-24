@@ -24,7 +24,8 @@ Herramientas de prueba (no se tiran: acaban en el menú de trucos). Ver `../_Vit
 | **Una prueba en la consola** | `tools/ciclo.sh <nombre> "<prueba.txt>" "<tour.txt>" w40 cap:x …` | Pone los archivos, lanza, captura, cierra y deja el registro en `work/vita_<nombre>.txt` |
 | Perfil en la consola | `--perfil` en `prueba.txt` → líneas `[perfil]` | Qué condición (`cond tipo:-número`) o acción se lleva el tiempo; muestreo cada 0,5 ms desde otro núcleo. «fuera» = espera a la pantalla y cargas |
 | Compilar con medidas (PGO) | `tools/vita_pgo.sh gen` → `VPK2=build/pgov/pharaorebirth.vpk tools/deploy.sh --no-launch` → `tools/ciclo.sh` con un `tour.txt` de varias fases → bajar `pgo.bin` → `tools/vita_pgo.sh use work/pgo.bin` | Lógica más rápida. Repetir si cambia el motor; las medidas no van a git |
-| MODS | SELECT | Letra, pantalla, suavizado, fps e ir a una escena |
+| MODS | SELECT | Letra, pantalla, suavizado, fps, L2 y R2, logros e ir a una escena |
+| Logros | `tools/logros_steam.sh` y copiar `work/logros/` a `ux0:data/pharaorebirth/logros/`; `--logro gun` enseña un aviso sin ganarlo | Aviso arriba 4 s; lista en el menú de empezar, en la pausa (triángulo) y en MODS |
 
 ## Ciclo en la Vita
 1. `tools/va.sh system snapshot` → IP y `foreground`.

@@ -56,4 +56,5 @@ void imgAbre(bool d){ dxt=d; if(!d) return; ind.assign(M.ccn.nImagenes(),{0,0});
     ar=bien?fopen(rPaq.c_str(),"r+b"):nullptr; if(!ar){ ar=fopen(rPaq.c_str(),"w+b"); ind.assign(ind.size(),{0,0}); finA=16; } if(!ar) dxt=false;
 #endif
     int n=0; for(auto& i:ind) n+=i.tam!=0; plat::registro("[cache] %d de %d imagenes preparadas, %.1f MiB\n",n,(int)ind.size(),finA/1048576.); }
+std::string imgCrudo(){ char b[120]; snprintf(b,120,"imagenes: %d pedidas, %d listas, %d en marcha, %u KB en cola",(int)pedidas.size(),(int)listas.size(),activas,(unsigned)(enCola>>10)); return b; }   // sin candado, para el vigilante
 std::string imgEstado(){ char b[100]; snprintf(b,100,"%d preparadas, %d leidas, faltan %d",hechas.exchange(0),leidas.exchange(0),imgFaltan()); return b; }

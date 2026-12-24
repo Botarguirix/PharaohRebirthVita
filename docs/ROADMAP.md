@@ -6,9 +6,9 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 | Lo puede hacer la IA | Solo el usuario | Abierto |
 |---|---|---|
 | Jefes que faltan en consola: ver morir las últimas formas (escenas 13 y 15) y preparar las pruebas de la 12 y la 16 | Probar los mandos y el sonido en la mano | Aviso «sin hacer: condición -6:-9» (cualquier tecla): sin efecto visto |
-| Tirón de ~117 ms al entrar por primera vez en la 9-12.2 (¿lectura de un sonido?); audio a ~1,1 ms por cuadro en peleas (límite 1); VRAM muy justa | Jugar de principio a fin | Cruces blancas en las esquinas de la pantalla de idioma: ¿salen en el original? |
+| Una conversación larga con Andre (fase 11) | Jugar de principio a fin | Cruces blancas en las esquinas de la pantalla de idioma: ¿salen en el original? |
 | Llegar jugando a las 17 salas que el salto no alcanza ([SALAS](SALAS.md)) | Comparar el sonido con el original de oído | Altura del salto frente al original |
-| Logros locales, táctil | Subir relojes a 500/222 si hiciera falta (más calor y desgaste) | «Arial» y «Tahoma» no se reparten: se usa otra letra del juego |
+| Táctil | Subir relojes a 500/222 si hiciera falta (más calor y desgaste) | «Arial» y «Tahoma» no se reparten: se usa otra letra del juego |
 
 ## Probado
 | Qué | Estado |
@@ -38,11 +38,24 @@ Leyenda: ✅ visto en la Vita · 🖥️ solo en PC o Vita3K · ⬜ sin probar �
 | H5 | Publicación (VPK público solo con el motor) | ⬜ |
 
 ## Pendiente de arreglar
-- El panel trasero hace de L2/R2 y no hay opción en MODS para apagarlo (`ponTactil` no se llama desde ningún sitio): un dedo apoyado deja el botón pulsado.
 - MODS dejaba elegir la última escena, vacía: corregido en `src/mods.cpp`, sin instalar en la consola.
 
+## Medido en la consola (23-12-2026)
+| Qué | Estado |
+|---|---|
+| Sala 9-12.2, primera entrada: 59,9 fps, peor cuadro 16,8 ms (antes un tirón de 117 ms). Los 145 efectos (17,7 MiB) se cargan al arrancar, en 4,2 s de fondo | ✅ |
+| Sonido: 0,10-0,48 ms por mezcla (antes 1,36), con NEON (`src/mezcla.inc`) | ✅ |
+| Diez salas de las fases 9, 10, 13 y 16 que se pudieron medir: 59,9-60 fps, peor cuadro 25 ms | ✅ |
+| VRAM: máximo 94,2 de 96 MiB (fase 13). La hoja de letras vive en RAM. Los lienzos de capa no se borran a propósito: borrar y crear framebuffers puede colgar vitaGL | ✅ |
+| Primera conversación entera (unos 30 s, equis en cada frase): 60 fps | ✅ |
+| Logros: «Bienvenida» ganado jugando, aviso, guardado y lista (menú de empezar y pausa). Los otros 29, solo en PC forzando el objeto del juego | ✅ parcial |
+| MODS con logros y «L2 y R2» a la vista | ✅; ⬜ usar L2 y R2 con los dedos |
+| LiveArea personal (`tools/make_livearea_personal.py`; con `-DPUBLICO=1` va la original): burbuja vista; fondo instalado | ✅ burbuja; ⬜ pantalla de la LiveArea |
+
+- `[parado]` en el registro: el sistema tuvo el juego en pausa (visto 32,8 s); no es un cuelgue del juego. `[cuelgue]`: 10 s sin dibujar, con el punto donde estaba.
+
 ## Cómo funciona
-- `src/ccn` lee los datos de Multimedia Fusion 2 · `src/motor` objetos y choques · `src/eventos` eventos · `src/ext` extensiones · `src/dib` dibujo · `src/img` imágenes · `src/son` sonido · `src/mods` menú MODS (SELECT).
+- `src/ccn` lee los datos de Multimedia Fusion 2 · `src/motor` objetos y choques · `src/eventos` eventos · `src/ext` extensiones · `src/dib` dibujo · `src/img` imágenes · `src/son` sonido · `src/mods` menú MODS (SELECT) · `src/logros` logros (acción 102 de Steamworks) · `src/jpg.h` iconos JPG.
 - Imágenes: la consola las comprime (DXT5) la primera vez y las guarda en `cache/imagenes.bin`. Van en hojas compartidas de 2048×2048, tope 72 MiB; caben enteras todas las escenas (la mayor, 18 hojas).
 - La primera vez, los núcleos libres preparan de fondo las 8664 imágenes (189 MiB en `cache/`, unos 4 min) y paran si el juego va justo ✅. Con la caché hecha, una fase carga en unos 8 s; sin ella, la fase 0 tardaba 69 s ✅.
 - Lógica siempre a 60 pasos; si un cuadro tarda, se salta el dibujo (como mucho 2 seguidos), nunca la lógica.

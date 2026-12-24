@@ -1,5 +1,6 @@
 // Dibujo: escena a 640x480 en una textura y luego escalada a la pantalla. Color con alfa ya multiplicado: normal y suma usan la misma mezcla.
 #include "motor.h"
+#include "logros.h"
 #include "plat.h"
 #include "gl.h"
 #include "img.h"
@@ -129,7 +130,14 @@ static void componeTexto(Obj* o,Renglones& R){ R.v.clear(); int vez=0; otra: uin
 void dibLetraMods(const std::string& r){ static std::map<std::string,FTT*> C; FTT* n=nullptr; if(!r.empty()){ auto i=C.find(r); if(i!=C.end()) n=i->second; else { FILE* a=fopen(r.c_str(),"rb"); if(a){ n=new FTT; fseek(a,0,SEEK_END); n->b.resize(ftell(a)); fseek(a,0,SEEK_SET); bool ok=fread(n->b.data(),1,n->b.size(),a)==n->b.size(); fclose(a); if(!ok||!stbtt_InitFont(&n->f,n->b.data(),stbtt_GetFontOffsetForIndex(n->b.data(),0))){ delete n; n=nullptr; } } if(!n) registro("[mods] no puedo abrir la letra %s\n",r.c_str()); C[r]=n; } } if(n==fMods) return; fMods=n; vacia(); letras.clear(); aX=aY=1; aH=0; atlasV++; }
 // ---- letreros propios (menu MODS), en 960x544
 void dibCaja(float x,float y,float w,float h,uint32_t c){ usa(blanca,P_BASE); uint32_t a=c>>24; rect(x,y,w,h,0,0,1,1,{(uint8_t)((c>>16&255)*a/255),(uint8_t)((c>>8&255)*a/255),(uint8_t)((c&255)*a/255),(uint8_t)a}); }
-void dibLetrero(float x,float y,int alto,const char* t,uint32_t c){ if(ttf.empty()) return; FTT* f=ttf[0]; for(auto* q:ttf) if(stbtt_FindGlyphIndex(&q->f,0xed)){ f=q; break; } int as,de,lg; stbtt_GetFontVMetrics(&f->f,&as,&de,&lg); float asc=floorf(as*stbtt_ScaleForMappingEmToPixels(&f->f,(float)alto)); for(char16_t k:u16(t)){ Letra g=letra(f,alto,k); if(g.w>0&&k>' '){ usa(atlas,P_BASE); rect(x+g.dx,y+asc+g.dy-alto*.1f,(float)g.w,(float)g.h,g.x/(float)LA,g.y/(float)LA,(g.x+g.w)/(float)LA,(g.y+g.h)/(float)LA,{(uint8_t)c,(uint8_t)(c>>8),(uint8_t)(c>>16),255}); } x+=g.av; } }
+static void letrero(FTT* f,float x,float y,int alto,const char* t,uint32_t c){ int as,de,lg; stbtt_GetFontVMetrics(&f->f,&as,&de,&lg); float asc=floorf(as*stbtt_ScaleForMappingEmToPixels(&f->f,(float)alto)); for(char16_t k:u16(t)){ Letra g=letra(f,alto,k); if(g.w>0&&k>' '){ usa(atlas,P_BASE); rect(x+g.dx,y+asc+g.dy-alto*.1f,(float)g.w,(float)g.h,g.x/(float)LA,g.y/(float)LA,(g.x+g.w)/(float)LA,(g.y+g.h)/(float)LA,{(uint8_t)c,(uint8_t)(c>>8),(uint8_t)(c>>16),255}); } x+=g.av; } }
+void dibLetrero(float x,float y,int alto,const char* t,uint32_t c){ if(ttf.empty()) return; FTT* f=ttf[0]; for(auto* q:ttf) if(stbtt_FindGlyphIndex(&q->f,0xed)){ f=q; break; } letrero(f,x,y,alto,t,c); }
+// Titulos: la letra de adorno del propio juego (nukamiso), sin la que se elija en MODS
+void dibTitulo(float x,float y,int alto,const char* t,uint32_t c){ if(ttf.empty()) return; auto i=porNombre.find("nukamiso2004"); bool o=original; original=true; for(int d=0;d<2;d++) letrero(i!=porNombre.end()?i->second:ttf[0],x+(d?0:2),y+(d?0:2),alto,t,d?c:0x101010); original=o; }
+// Panel como el del inventario del juego: azul, con filo dorado
+void dibMarco(float x,float y,float w,float h){ dibCaja(x,y,w,h,0xf0503818); dibCaja(x+2,y+2,w-4,h-4,0xffd8a838); dibCaja(x+4,y+4,w-8,h-8,0xff18283c); dibCaja(x+6,y+6,w-12,h-12,0xff163a5c); }
+void dibImagen(int img,float x,float y,float w,float h){ const Tex* t=tex(img); if(!t) return; const Medida& m=M.ccn.medida(img); float a=w/m.w,b=h/m.h; usa(t->id,P_BASE); rect(x+t->rx*a,y+t->ry*b,t->rw*a,t->rh*b,(t->ux+.02f)/t->tw,(t->uy+.02f)/t->th,(t->ux+t->rw-.02f)/t->tw,(t->uy+t->rh-.02f)/t->th,{255,255,255,255}); }
+static GLuint iconos; void dibIconos(const uint8_t* p){ vacia(); iconos=hazTex(512,256,p,false); tAct=0; } void dibIcono(int k,float x,float y,float s,int a){ usa(iconos,P_BASE); uint8_t v=(uint8_t)a; rect(x,y,s,s,(k%8*64+.5f)/512,(k/8*64+.5f)/256,(k%8*64+63.5f)/512,(k/8*64+63.5f)/256,{v,v,v,v}); }
 // ---- piezas
 int fxDe(const std::string& n){ static const char* N[]={"softlight.fx","lens.fx","depth.fx","flipx.fx"}; for(int i=0;i<4;i++) if(n==N[i]) return i+1; if(!n.empty()) registro("[efecto] desconocido '%s'\n",n.c_str()); return 0; }
 static void imagen(int img,float x,float y,float ang,float ex,float ey,uint32_t tinta,int fxn,const float* fxp,uint32_t filtro){ bool bg=fxn==1||fxn==2; const Tex* t=tex(img,bg); if(!t) return; const Medida& m=M.ccn.medida(img); bool suma=tinta==9; Col c=color(filtro,suma); if(!(filtro>>24)) return;
@@ -209,7 +217,8 @@ void dibInicia(){
     for(int i=0;i<P_N;i++) if(!enlaza(pr[i],VS,FS[i])) registro("[shader] el programa %d no compila\n",i); prAct=-1; for(int i=0;i<3;i++) glEnableVertexAttribArray(i);
     uint8_t b[64]; memset(b,255,64); blanca=hazTex(4,4,b,false); atlas=hazTex(LA,LA,Bytes((size_t)LA*LA*4,0).data(),false);
 #ifdef __vita__
-    atlasMem=(uint32_t*)vglGetTexDataPointer(GL_TEXTURE_2D);
+    // Las letras, en RAM: sobran mas de 90 MiB y la VRAM iba justa
+    atlasMem=(uint32_t*)vglGetTexDataPointer(GL_TEXTURE_2D); if(void* r=vglAlloc(LA*LA*4,VGL_MEM_RAM)){ memset(r,0,LA*LA*4); void* v=atlasMem; sceGxmTextureSetData(vglGetGxmTexture(GL_TEXTURE_2D),r); vglOverloadTexDataPointer(GL_TEXTURE_2D,r); atlasMem=(uint32_t*)r; glFinish(); vglFree(v); }
 #endif
     hazLienzo(esc[0],true); hazLienzo(esc[1],true); hazLienzo(foto,false); glBindFramebuffer(GL_FRAMEBUFFER,0);
     for(const char* f:{"font/cinecaption227.TTF","font/nukamiso_2004_beta08.ttf"}) dibCargaFuente(M.dirDatos+f); }
@@ -218,10 +227,11 @@ static std::vector<int> imagenesDe(){ std::vector<int> L; std::vector<bool> v(M.
     for(Obj* o:M.hueco) if(o) de(o->oi); for(auto& i:M.cu.inst) de(i.oi); return L; }
 static void barra(float k){ hacia(nullptr); glClearColor(0,0,0,1); glClear(GL_COLOR_BUFFER_BIT); usa(blanca,P_BASE); rect(280,268,400,8,0,0,1,1,{60,50,30,255}); rect(280,268,400*k,8,0,0,1,1,{230,180,60,255}); vacia(); plat::presentar(); }
 // Al entrar en una escena se carga todo lo suyo (como el original); la primera vez ademas se prepara. Si ya esta casi todo (repetir la fase), no se toca
-void dibEntra(){ int im; PiezaP pz; if(!adelanta){ return; } double t0=plat::segundos(); std::vector<int> L=imagenesDe(); int nu=imgNuevas(L); while(imgFaltan()) if(!imgLista(im,pz)) plat::duerme(1); std::vector<int> P; size_t area=0; for(int i:L) if(!texs.count(i)){ P.push_back(i); auto& m=M.ccn.medida(i); area+=(size_t)((m.w+3)&~3)*((m.h+3)&~3); }
-    if(area>MH/2&&hojas.size()*MH+area>TOPE){ vacia(); glFinish(); while(!orden.empty()) sueltaUna(orden.front()); for(auto& h:hojas) limpiaHoja(h); texs.clear(); P=L; } std::stable_sort(P.begin(),P.end(),[](int a,int b){ return M.ccn.medida(a).h>M.ccn.medida(b).h; }); imgPide(P); int n=(int)P.size(),f,fuera=0; size_t bytes=0; double tb=t0+.3;
-    while((f=imgFaltan())>0){ int k=0; for(;k<64&&imgLista(im,pz);k++){ bytes+=pz->px.size(); if(!texs.count(im)&&!mete(im,*pz,0,false)) fuera++; pz.reset(); } if(plat::segundos()>tb){ cuadroN++; barra(1-f/(float)std::max(1,n)); tb=plat::segundos()+.1; } else if(!k) plat::duerme(1); }
-    if(nu) imgGuarda(); registro("[escena] %d imagenes, %d cargadas (%.1f MiB, %d preparadas ahora, %d no caben) en %.2f s; %d hojas\n",(int)L.size(),n,bytes/1048576.,nu,fuera,plat::segundos()-t0,(int)hojas.size()); if(fuera) registro("[VMEM-bound] la escena no cabe entera en %d MiB: %d imagenes se cargaran al verlas\n",(int)(TOPE>>20),fuera); }
+void dibEntra(){ int im; PiezaP pz;   // los lienzos de capa no se borran: borrar y crear framebuffers cuelga vitaGL (ver docs/ROADMAP.md)
+    if(!adelanta){ return; } double t0=plat::segundos(); dondeVa=0x51; std::vector<int> L=imagenesDe(); int nu=imgNuevas(L); dondeVa=0x52; while(imgFaltan()) if(!imgLista(im,pz)) plat::duerme(1); std::vector<int> P; size_t area=0; for(int i:L) if(!texs.count(i)){ P.push_back(i); auto& m=M.ccn.medida(i); area+=(size_t)((m.w+3)&~3)*((m.h+3)&~3); }
+    dondeVa=0x53; if(area>MH/2&&hojas.size()*MH+area>TOPE){ vacia(); glFinish(); while(!orden.empty()) sueltaUna(orden.front()); for(auto& h:hojas) limpiaHoja(h); texs.clear(); P=L; } std::stable_sort(P.begin(),P.end(),[](int a,int b){ return M.ccn.medida(a).h>M.ccn.medida(b).h; }); imgPide(P); int n=(int)P.size(),f,fuera=0; size_t bytes=0; double tb=t0+.3;
+    while((f=imgFaltan())>0){ dondeVa=0x54; int k=0; for(;k<64&&imgLista(im,pz);k++){ bytes+=pz->px.size(); if(!texs.count(im)&&!mete(im,*pz,0,false)) fuera++; pz.reset(); } if(plat::segundos()>tb){ dondeVa=0x55; cuadroN++; barra(1-f/(float)std::max(1,n)); tb=plat::segundos()+.1; } else if(!k) plat::duerme(1); }
+    dondeVa=0x56; if(nu) imgGuarda(); registro("[escena] %d imagenes, %d cargadas (%.1f MiB, %d preparadas ahora, %d no caben) en %.2f s; %d hojas\n",(int)L.size(),n,bytes/1048576.,nu,fuera,plat::segundos()-t0,(int)hojas.size()); if(fuera) registro("[VMEM-bound] la escena no cabe entera en %d MiB: %d imagenes se cargaran al verlas\n",(int)(TOPE>>20),fuera); }
 void dibSuelta(Obj* o){ delete (Renglones*)o->txtDib; o->txtDib=nullptr; }
 void dibPega(Obj* o){ if(o->img<=0) return; CapaV& c=M.capas[o->capa]; int ox=c.flags&1?(int)((float)M.sx*c.cx):M.sx,oy=c.flags&2?(int)((float)M.sy*c.cy):M.sy; Fondo f{}; f.img=o->img; f.x=o->x-M.sx+ox-c.dx; f.y=o->y-M.sy+oy-c.dy; f.w=o->w; f.h=o->h; f.capa=o->capa; f.tinta=o->tinta; f.filtro=o->filtro; f.fxn=o->fxn; f.ang=o->ang; f.ex=o->ex; f.ey=o->ey; f.pegado=true; if(M.fondos.size()<20000) M.fondos.push_back(f); }
 void dibCaptura(int,int){ Lienzo* a=dest; GLuint t=esc[cual].t; hacia(&foto); glDisable(GL_BLEND); usa(t,P_BASE); rect(0,0,640,480,0,0,1,1,{255,255,255,255}); vacia(); glEnable(GL_BLEND); hacia(a); hayFoto=true; }
@@ -229,10 +239,18 @@ void dibCuadro(){ cuadroN++; nLlam=nVert=0; suelta();
     lienzoDe.assign(M.capas.size(),-1); { int k=0; for(int i=0;i<(int)M.capas.size();i++) if(capaAparte(M.capas[i])){ if(k==(int)lienzoCapa.size()){ Lienzo l{}; hazLienzo(l,false); lienzoCapa.push_back(l); } hacia(&lienzoCapa[k]); glClearColor(0,0,0,0); glClear(GL_COLOR_BUFFER_BIT); capa(i); lienzoDe[i]=k++; } }
     hacia(&esc[cual]); uint32_t f=M.cu.fondo; glClearColor((f&255)/255.f,(f>>8&255)/255.f,(f>>16&255)/255.f,1); glClear(GL_COLOR_BUFFER_BIT); for(int i=0;i<(int)M.capas.size();i++) if(lienzoDe[i]>=0) capaPega(i); else capa(i);
     hacia(nullptr); glClearColor(0,0,0,1); glClear(GL_COLOR_BUFFER_BIT); glDisable(GL_BLEND); usa(esc[cual].t,P_BASE); float w=640*544/480.f,h=544; if(mods.pantalla==1){ w=640; h=480; } else if(mods.pantalla==2) w=960; static int su=-1; if(su!=mods.suave){ su=mods.suave; for(auto& e:esc){ glBindTexture(GL_TEXTURE_2D,e.t); GLint q=su?GL_LINEAR:GL_NEAREST; glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,q); glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,q); } } rect((960-w)/2,(544-h)/2,w,h,0,0,1,1,{255,255,255,255}); vacia(); glEnable(GL_BLEND); }
-void dibRemata(double fps,double ms){ modsDibuja(fps,ms); vacia(); }
+#ifndef __vita__
+static Bytes todo;   // PR_TODO=1: las fotos llevan tambien los menus propios
+#endif
+void dibRemata(double fps,double ms){ modsDibuja(fps,ms); vacia();
+#ifndef __vita__
+    if(getenv("PR_TODO")){ todo.resize(960*544*4); glReadPixels(0,0,960,544,GL_RGBA,GL_UNSIGNED_BYTE,todo.data()); }
+#endif
+}
 std::string dibEstado(){ char b[260]; snprintf(b,260,"%d llamadas, %d vertices, %d texturas %.1f MiB (max %.1f), %d subidas (%d tarde) en %.1f ms",nLlam,nVert,(int)texs.size(),vram/1048576.,vramMax/1048576.,subidas,tarde,tSub*1000); subidas=tarde=0; tSub=0; return b; }
 void dibFoto(const char* n){
 #ifndef __vita__
+    if(!todo.empty()){ Bytes g(todo.size()); for(int y=0;y<544;y++) memcpy(&g[(size_t)y*3840],&todo[(size_t)(543-y)*3840],3840); SDL_Surface* s=SDL_CreateRGBSurfaceFrom(g.data(),960,544,32,3840,0xff,0xff00,0xff0000,0); SDL_SaveBMP(s,n); SDL_FreeSurface(s); return; }
     glBindFramebuffer(GL_FRAMEBUFFER,esc[cual].f); Bytes p(640*480*4); glReadPixels(0,0,640,480,GL_RGBA,GL_UNSIGNED_BYTE,p.data()); glBindFramebuffer(GL_FRAMEBUFFER,0); SDL_Surface* s=SDL_CreateRGBSurfaceFrom(p.data(),640,480,32,2560,0xff,0xff00,0xff0000,0); SDL_SaveBMP(s,n); SDL_FreeSurface(s);
 #else
     std::string s=n; s=s.substr(s.find_last_of("/")+1); plat::captura(s.c_str());
